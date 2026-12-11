@@ -21,236 +21,172 @@ def escape_html(text: str) -> str:
   )
 
 
-def svg_to_uri(svg_markup: str) -> str:
-  return f"data:image/svg+xml;utf8,{urllib.parse.quote(svg_markup)}"
-
-
-def make_banner_svg() -> str:
-  svg = """<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="440" viewBox="0 0 1400 440">
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#190c07"/>
-        <stop offset="52%" stop-color="#3a170c"/>
-        <stop offset="100%" stop-color="#1e1009"/>
-      </linearGradient>
-    </defs>
-    <rect width="1400" height="440" fill="url(#bg)"/>
-    <!-- Siluet atap Gonjong di kanan -->
-    <path d="M900 180 Q980 65 1060 175 Q1135 55 1210 175 Q1285 75 1355 180 L1355 210 L900 210 Z" fill="#c98a2e" opacity="0.28"/>
-    <rect x="920" y="210" width="415" height="95" rx="8" fill="#5e2412" opacity="0.35"/>
-    <!-- Hidangan meja makan Minang -->
-    <ellipse cx="1010" cy="295" rx="115" ry="52" fill="#f7efe3"/>
-    <ellipse cx="1010" cy="292" rx="92" ry="38" fill="#7c2411"/>
-    <circle cx="985" cy="288" r="18" fill="#541407"/>
-    <circle cx="1028" cy="294" r="16" fill="#541407"/>
-    <ellipse cx="1220" cy="285" rx="110" ry="50" fill="#f7efe3"/>
-    <ellipse cx="1220" cy="282" rx="88" ry="36" fill="#d9961e"/>
-    <ellipse cx="1115" cy="340" rx="125" ry="54" fill="#f7efe3"/>
-    <ellipse cx="1115" cy="337" rx="102" ry="40" fill="#3a6b28"/>
-    <!-- Aksen border bawah -->
-    <rect x="0" y="422" width="1400" height="18" fill="#8f1d18"/>
+def make_fallback_svg(nama: str, kategori: str) -> str:
+  safe_n = escape_html(nama[:22])
+  safe_k = escape_html(kategori[:18])
+  svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360">
+    <rect width="600" height="360" fill="#efe4d4"/>
+    <rect x="20" y="20" width="560" height="320" rx="16" fill="#fffdf9" stroke="#d8c3a5" stroke-width="2"/>
+    <circle cx="300" cy="145" r="78" fill="#8f1d18" opacity="0.12"/>
+    <text x="300" y="138" text-anchor="middle" fill="#8f1d18" font-family="Arial, sans-serif" font-size="38" font-weight="bold">RM</text>
+    <text x="300" y="172" text-anchor="middle" fill="#5c3a28" font-family="Arial, sans-serif" font-size="14">{safe_k}</text>
+    <text x="300" y="255" text-anchor="middle" fill="#26140e" font-family="Georgia, serif" font-size="22" font-weight="bold">{safe_n}</text>
+    <text x="300" y="285" text-anchor="middle" fill="#7a5a48" font-family="Arial, sans-serif" font-size="13">Atur foto asli di menu Admin</text>
   </svg>"""
-  return svg_to_uri(svg)
+  return f"data:image/svg+xml;utf8,{urllib.parse.quote(svg)}"
 
 
-def make_dish_svg(nama: str, kategori: str, custom_url: str = "") -> str:
-  if custom_url and custom_url.strip() and "unsplash.com" not in custom_url:
-    return custom_url.strip()
-
-  low = nama.lower()
-  if "rendang" in low:
-    accent, side, sub = "#6e1d0d", "#4a1106", "Gulai & Rempah Asli"
-  elif "ayam gulai" in low or "ayam" in low:
-    accent, side, sub = "#e09f1f", "#9e5e08", "Kuah Gulai Gurih"
-  elif "paru" in low or "balado" in low or "dendeng" in low:
-    accent, side, sub = "#b82518", "#5c0d07", "Balado Cabai Pilihan"
-  elif "sayur nangka" in low or "nangka" in low:
-    accent, side, sub = "#4f7d28", "#2d4d14", "Gulai Nangka Muda"
-  elif "ikan" in low:
-    accent, side, sub = "#e68a1e", "#8c4307", "Gulai Ikan Segar"
-  elif kategori == "Minuman":
-    accent, side, sub = "#c97a16", "#593005", "Minuman Khas Minang"
-  else:
-    accent, side, sub = "#8c2312", "#4a1006", "Masakan Padang"
-
-  t_safe = escape_html(nama[:22])
-  s_safe = escape_html(sub)
-  svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380" viewBox="0 0 600 380">
-    <rect width="600" height="380" fill="#f5efe6"/>
-    <rect x="18" y="18" width="564" height="344" rx="16" fill="#fffdf9" stroke="#e4d6c3" stroke-width="2"/>
-    <ellipse cx="300" cy="175" rx="175" ry="96" fill="#eadbc6"/>
-    <ellipse cx="300" cy="170" rx="152" ry="80" fill="#ffffff" stroke="#d8c5ab" stroke-width="3"/>
-    <ellipse cx="300" cy="170" rx="122" ry="62" fill="{accent}"/>
-    <circle cx="272" cy="164" r="22" fill="{side}"/>
-    <circle cx="322" cy="174" r="20" fill="{side}"/>
-    <circle cx="298" cy="154" r="16" fill="{side}"/>
-    <rect x="95" y="278" width="410" height="58" rx="10" fill="#3b140b"/>
-    <text x="300" y="303" text-anchor="middle" fill="#ffd875" font-family="Georgia, serif" font-size="20" font-weight="bold">{t_safe}</text>
-    <text x="300" y="325" text-anchor="middle" fill="#f7ead7" font-family="Arial, sans-serif" font-size="13">{s_safe}</text>
-  </svg>"""
-  return svg_to_uri(svg)
-
-
-# --- GAYA VISUAL MIRIP REFERENSI (KREM HANGAT + MERAH MAROON + EMAS) ---
+# --- CSS KONTRAST TINGGI & TAMPILAN BERSIH ---
 st.markdown(
     """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
     .stApp {
-        background-color: #f8f2e8;
-        color: #261611;
+        background-color: #f8f2e8 !important;
+        color: #23130e !important;
         font-family: 'Plus Jakarta Sans', sans-serif;
     }
 
-    /* Paksa teks umum di area utama agar terbaca jelas di latar krem */
-    .stApp p, .stApp label, .stApp span, .stApp div {
-        color: inherit;
-    }
-
-    .top-utility-bar {
-        background: #6e1512;
-        color: #fff6ea;
-        padding: 8px 18px;
+    .top-contact-strip {
+        background-color: #6b1411 !important;
+        color: #ffffff !important;
+        padding: 10px 16px;
         border-radius: 10px;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-        font-size: 0.84rem;
-        margin-bottom: 10px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        margin-bottom: 12px;
+        line-height: 1.5;
+    }
+    .top-contact-strip * {
+        color: #ffffff !important;
     }
 
-    .brand-header-box {
-        background: #fffdf9;
-        border: 1px solid #e7dccb;
+    .brand-card {
+        background-color: #ffffff !important;
+        border: 1px solid #e3d3bc;
         border-radius: 14px;
-        padding: 14px 20px;
-        margin-bottom: 14px;
-        box-shadow: 0 4px 14px rgba(58, 22, 12, 0.05);
+        padding: 14px 18px;
+        margin-bottom: 12px;
     }
-    .brand-title {
+    .brand-card h1 {
         font-family: 'Playfair Display', Georgia, serif;
-        font-size: 1.85rem;
+        font-size: 1.7rem;
         font-weight: 800;
-        color: #7a1512;
+        color: #7d1512 !important;
         margin: 0;
         line-height: 1.15;
     }
-    .brand-tag {
+    .brand-card p {
         font-size: 0.86rem;
-        color: #5c4338;
-        margin: 2px 0 0 0;
+        color: #5a4033 !important;
+        margin: 4px 0 0 0;
     }
 
-    .hero-wrapper {
-        position: relative;
-        border-radius: 14px;
-        overflow: hidden;
-        margin-bottom: 14px;
+    .hero-banner-card {
+        background: linear-gradient(125deg, #241009 0%, #5c1910 55%, #8a2515 100%) !important;
         border: 2px solid #8f1d18;
-    }
-    .hero-overlay-copy {
-        background: linear-gradient(90deg, rgba(22, 10, 6, 0.94) 0%, rgba(44, 16, 8, 0.82) 58%, rgba(44, 16, 8, 0.25) 100%);
-        padding: 30px 28px;
-        color: #fffaf2;
-        border-radius: 14px;
+        border-radius: 16px;
+        padding: 28px 24px;
         margin-bottom: 14px;
     }
-    .hero-script {
+    .hero-banner-card * {
+        color: #ffffff !important;
+    }
+    .hero-kicker {
         font-family: 'Playfair Display', Georgia, serif;
         font-style: italic;
-        font-size: 1.5rem;
-        color: #f5c242;
+        font-size: 1.35rem;
+        color: #ffd35c !important;
         margin-bottom: 4px;
     }
-    .hero-main-title {
+    .hero-heading {
         font-family: 'Playfair Display', Georgia, serif;
-        font-size: 2.35rem;
+        font-size: 2.15rem;
         font-weight: 800;
-        color: #ffffff;
-        line-height: 1.12;
+        color: #ffffff !important;
+        line-height: 1.15;
         margin: 0 0 10px 0;
     }
-    .hero-desc {
-        font-size: 0.98rem;
-        color: #f3e6d5;
-        max-width: 540px;
+    .hero-subcopy {
+        font-size: 0.96rem;
+        color: #f7ead8 !important;
         margin: 0;
+        max-width: 620px;
     }
 
-    .feature-strip {
-        background: #fffdf9;
-        border: 1px solid #e7dccb;
+    .usp-box {
+        background-color: #ffffff !important;
+        border: 1px solid #e3d3bc;
         border-radius: 12px;
-        padding: 14px 12px;
+        padding: 14px 10px;
         text-align: center;
-        margin-bottom: 18px;
+        margin-bottom: 16px;
     }
-    .feature-title {
+    .usp-box div {
+        color: #24130d !important;
         font-weight: 700;
-        font-size: 0.92rem;
-        color: #2b1711;
+        font-size: 0.88rem;
         margin-top: 4px;
     }
 
-    .section-heading {
+    .sec-title {
         font-family: 'Playfair Display', Georgia, serif;
-        font-size: 1.85rem;
+        font-size: 1.75rem;
         font-weight: 800;
-        color: #2b1610;
+        color: #24130d !important;
         text-align: center;
-        margin: 6px 0 2px 0;
+        margin: 8px 0 2px 0;
     }
-    .section-sub {
+    .sec-desc {
         text-align: center;
-        color: #6b5347;
-        font-size: 0.92rem;
-        margin-bottom: 16px;
+        color: #63493c !important;
+        font-size: 0.9rem;
+        margin-bottom: 14px;
     }
 
-    .menu-name-card {
+    .dish-title {
         font-family: 'Playfair Display', Georgia, serif;
         font-size: 1.05rem;
         font-weight: 700;
-        color: #23140f;
+        color: #21110c !important;
         text-align: center;
         margin-top: 6px;
     }
-    .menu-price-card {
+    .dish-price {
         font-size: 0.98rem;
         font-weight: 800;
-        color: #9e1b16;
+        color: #9e1914 !important;
         text-align: center;
         margin-bottom: 8px;
     }
 
-    .why-box {
-        background: #fffdf9;
-        border: 1px solid #e4d5c1;
+    .why-card {
+        background-color: #ffffff !important;
+        border: 1px solid #e3d3bc;
         border-radius: 14px;
-        padding: 18px 16px;
-        box-shadow: 0 6px 18px rgba(68, 25, 14, 0.06);
+        padding: 16px 14px;
     }
-    .why-title {
+    .why-card * {
+        color: #24130d !important;
+    }
+    .why-heading {
         font-family: 'Playfair Display', Georgia, serif;
         font-style: italic;
-        font-size: 1.35rem;
+        font-size: 1.3rem;
         font-weight: 700;
-        color: #8f1d18;
+        color: #8f1d18 !important;
         text-align: center;
-        margin-bottom: 12px;
+        margin-bottom: 10px;
     }
-    .why-item {
+    .why-row {
         font-size: 0.88rem;
-        color: #2d1b15;
         padding: 6px 0;
-        border-bottom: 1px dashed #eadbc8;
+        border-bottom: 1px dashed #eadbc6;
     }
-    .why-ribbon {
-        background: #8f1d18;
-        color: #fff6e5;
+    .why-footer-tag {
+        background-color: #8f1d18 !important;
+        color: #ffffff !important;
         font-family: 'Playfair Display', Georgia, serif;
         font-style: italic;
         font-weight: 700;
@@ -260,38 +196,58 @@ st.markdown(
         margin-top: 12px;
     }
 
+    /* Perbaikan warna semua tombol agar jelas & tidak gelap */
+    .stButton > button[kind="primary"] {
+        background-color: #9e1914 !important;
+        color: #ffffff !important;
+        border: 1px solid #7d120e !important;
+        border-radius: 999px !important;
+        font-weight: 700 !important;
+    }
+    .stButton > button[kind="primary"] * {
+        color: #ffffff !important;
+    }
+
+    .stButton > button[kind="secondary"] {
+        background-color: #ffffff !important;
+        color: #24130d !important;
+        border: 1px solid #cbb69a !important;
+        border-radius: 999px !important;
+        font-weight: 700 !important;
+    }
+    .stButton > button[kind="secondary"] * {
+        color: #24130d !important;
+    }
+
     /* Chat Bubbles */
-    .chat-box-wrap {
-        background: #fffdf9;
-        border: 1px solid #e4d5c1;
+    .chat-wrap {
+        background-color: #ffffff !important;
+        border: 1px solid #e3d3bc;
         border-radius: 12px;
         padding: 12px;
         margin-bottom: 10px;
     }
-    .row-r { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-    .row-l { display: flex; justify-content: flex-start; margin-bottom: 8px; }
-    .bub-r {
-        max-width: 80%;
-        background: #8f1d18;
-        color: #fffaf2;
+    .c-row-r { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+    .c-row-l { display: flex; justify-content: flex-start; margin-bottom: 8px; }
+    .c-bub-r {
+        max-width: 82%;
+        background-color: #9e1914 !important;
+        color: #ffffff !important;
         border-radius: 14px 14px 4px 14px;
         padding: 8px 12px;
     }
-    .bub-l {
-        max-width: 80%;
-        background: #f2e8da;
-        color: #261611;
-        border: 1px solid #dfd0bc;
+    .c-bub-r * { color: #ffffff !important; }
+    .c-bub-l {
+        max-width: 82%;
+        background-color: #f3eadc !important;
+        color: #24130d !important;
+        border: 1px solid #decbb2;
         border-radius: 14px 14px 14px 4px;
         padding: 8px 12px;
     }
-    .bub-meta { font-size: 0.72rem; font-weight: 700; margin-bottom: 2px; opacity: 0.88; }
-    .bub-time { font-size: 0.68rem; text-align: right; opacity: 0.72; margin-top: 3px; }
-
-    .stButton > button {
-        border-radius: 999px;
-        font-weight: 700;
-    }
+    .c-bub-l * { color: #24130d !important; }
+    .c-meta { font-size: 0.72rem; font-weight: 700; margin-bottom: 2px; }
+    .c-time { font-size: 0.68rem; text-align: right; opacity: 0.75; margin-top: 3px; }
 </style>
 """,
     unsafe_allow_html=True,
@@ -321,7 +277,6 @@ QUICK_REPLIES = [
     "Mohon maaf, salah satu lauk habis. Mau diganti lauk lain?",
 ]
 
-# Seed menu favorit sesuai nuansa referensi
 if not list(menu_ref.limit(1).stream()):
   seed_menus = [
       {
@@ -364,16 +319,21 @@ if not list(menu_ref.limit(1).stream()):
     menu_ref.add(item)
 
 
+def resolve_photo(data: dict) -> str:
+  url = (data.get("foto_url") or "").strip()
+  if url.startswith(("http://", "https://", "data:image/")) and "unsplash.com" not in url:
+    return url
+  return make_fallback_svg(
+      data.get("nama", "Menu Padang"), data.get("kategori", "Menu Favorit")
+  )
+
+
 def load_menus(only_available=False):
   out = []
   for d in menu_ref.stream():
     data = d.to_dict()
     data["id"] = d.id
-    data["foto_url"] = make_dish_svg(
-        data.get("nama", "Menu Padang"),
-        data.get("kategori", "Menu Favorit"),
-        data.get("foto_url", ""),
-    )
+    data["foto_url"] = resolve_photo(data)
     if only_available and not data.get("tersedia", True):
       continue
     out.append(data)
@@ -435,14 +395,14 @@ def render_chat_panel(
   logs = order_doc.get("chat_logs", [])
 
   st.markdown(
-      f"**Percakapan Pesanan #{kode}** — {escape_html(order_doc.get('nama_pembeli', '-'))} "
+      f"**Chat #{kode}** — {escape_html(order_doc.get('nama_pembeli', '-'))} "
       f"| Status: `{st_psn}` | Bayar: `{st_byr}`"
   )
 
   html_msgs = []
   if not logs:
     html_msgs.append(
-        "<div style='text-align:center;color:#7a6256;padding:10px;'>Belum ada pesan. Mulai obrolan di bawah.</div>"
+        "<div style='text-align:center;color:#6e5447;padding:10px;'>Belum ada pesan. Mulai percakapan di bawah.</div>"
     )
   else:
     for m in logs:
@@ -451,19 +411,19 @@ def render_chat_panel(
       txt = escape_html(m.get("text", ""))
       jam = escape_html(m.get("jam", ""))
       is_mine = m_role == viewer_role
-      row_c = "row-r" if is_mine else "row-l"
-      bub_c = "bub-r" if is_mine else "bub-l"
+      row_c = "c-row-r" if is_mine else "c-row-l"
+      bub_c = "c-bub-r" if is_mine else "c-bub-l"
       lbl = f"{sender} (Anda)" if is_mine else sender
       html_msgs.append(
           f"<div class='{row_c}'><div class='{bub_c}'>"
-          f"<div class='bub-meta'>{lbl}</div>"
+          f"<div class='c-meta'>{lbl}</div>"
           f"<div>{txt}</div>"
-          f"<div class='bub-time'>{jam}</div>"
+          f"<div class='c-time'>{jam}</div>"
           f"</div></div>"
       )
 
   st.markdown(
-      f"<div class='chat-box-wrap'>{''.join(html_msgs)}</div>",
+      f"<div class='chat-wrap'>{''.join(html_msgs)}</div>",
       unsafe_allow_html=True,
   )
 
@@ -472,7 +432,7 @@ def render_chat_panel(
     for idx_q, q_txt in enumerate(QUICK_REPLIES):
       with qc1 if idx_q % 2 == 0 else qc2:
         if st.button(
-            f"⚡ {q_txt[:34]}...",
+            f"⚡ {q_txt[:32]}...",
             key=f"q_{tag_prefix}_{order_id}_{idx_q}",
             use_container_width=True,
         ):
@@ -480,11 +440,11 @@ def render_chat_panel(
           st.rerun(scope="fragment")
 
   with st.form(key=f"fchat_{tag_prefix}_{order_id}", clear_on_submit=True):
-    c_t, c_b = st.columns([4, 1.2])
+    c_t, c_b = st.columns([4, 1.3])
     with c_t:
       msg_in = st.text_input(
           "Pesan",
-          placeholder="Ketik pesan ke pembeli / kasir / admin...",
+          placeholder="Ketik pesan...",
           label_visibility="collapsed",
       )
     with c_b:
@@ -508,239 +468,227 @@ if "admin_logged" not in st.session_state:
 if "last_order_id" not in st.session_state:
   st.session_state["last_order_id"] = ""
 
-# --- 1. TOP UTILITY BAR (KONTAK, ALAMAT, JAM BUKA) ---
+# 1. TOP CONTACT BAR
 st.markdown(
     """
-<div class="top-utility-bar">
-    <div>📞 0812 3456 7890 &nbsp;|&nbsp; 📍 Jl. Melati No. 123, Padang &nbsp;|&nbsp; 🕒 Buka Setiap Hari 08.00 – 21.00 WIB</div>
-    <div>💬 WhatsApp • Instagram • Facebook • YouTube</div>
+<div class="top-contact-strip">
+    📞 0812 3456 7890 &nbsp;|&nbsp; 📍 Jl. Melati No. 123, Padang &nbsp;|&nbsp; 🕒 Buka Setiap Hari 08.00 – 21.00 WIB
 </div>
 """,
     unsafe_allow_html=True,
 )
 
-# --- 2. BRAND HEADER + NAVIGASI + KERANJANG + LOGIN KASIR & ADMIN DI ATAS ---
+# 2. BRAND HEADER
+st.markdown(
+    """
+<div class="brand-card">
+    <h1>🍛 Rumah Masak Padang</h1>
+    <p>Lezatnya Masakan Minang di Rumah Anda</p>
+</div>
+""",
+    unsafe_allow_html=True,
+)
+
+# 3. NAVIGASI UTAMA & LOGIN KASIR / ADMIN (2 BARIS AGAR LEGA DI HP)
 total_cart_qty = sum(st.session_state["cart"].values())
 
-b_left, b_nav, b_auth = st.columns([2.3, 3.7, 2.2])
-with b_left:
-  st.markdown(
-      """
-      <div class="brand-header-box">
-          <div class="brand-title">🏛️ Rumah Masak Padang</div>
-          <div class="brand-tag">Lezatnya Masakan Minang di Rumah Anda</div>
-      </div>
-      """,
-      unsafe_allow_html=True,
-  )
+nav_a, nav_b, nav_c, nav_d = st.columns(4)
+with nav_a:
+  if st.button(
+      "Beranda",
+      use_container_width=True,
+      type=(
+          "primary"
+          if st.session_state["page_mode"] == "Beranda"
+          else "secondary"
+      ),
+  ):
+    st.session_state["page_mode"] = "Beranda"
+    st.rerun()
+with nav_b:
+  if st.button(
+      "Menu",
+      use_container_width=True,
+      type=(
+          "primary" if st.session_state["page_mode"] == "Menu" else "secondary"
+      ),
+  ):
+    st.session_state["page_mode"] = "Menu"
+    st.rerun()
+with nav_c:
+  if st.button(
+      "Chat",
+      use_container_width=True,
+      type=(
+          "primary" if st.session_state["page_mode"] == "Chat" else "secondary"
+      ),
+  ):
+    st.session_state["page_mode"] = "Chat"
+    st.rerun()
+with nav_d:
+  if st.button(
+      f"🛒 ({total_cart_qty})",
+      use_container_width=True,
+      type=(
+          "primary"
+          if st.session_state["page_mode"] == "Checkout"
+          else "secondary"
+      ),
+  ):
+    st.session_state["page_mode"] = "Checkout"
+    st.rerun()
 
-with b_nav:
-  n1, n2, n3, n4 = st.columns(4)
-  with n1:
-    if st.button(
-        "Beranda",
-        use_container_width=True,
-        type=(
-            "primary"
-            if st.session_state["page_mode"] == "Beranda"
-            else "secondary"
-        ),
-    ):
-      st.session_state["page_mode"] = "Beranda"
-      st.rerun()
-  with n2:
-    if st.button(
-        "Menu",
-        use_container_width=True,
-        type=(
-            "primary"
-            if st.session_state["page_mode"] == "Menu"
-            else "secondary"
-        ),
-    ):
-      st.session_state["page_mode"] = "Menu"
-      st.rerun()
-  with n3:
-    if st.button(
-        "Chat Pesanan",
-        use_container_width=True,
-        type=(
-            "primary"
-            if st.session_state["page_mode"] == "Chat"
-            else "secondary"
-        ),
-    ):
-      st.session_state["page_mode"] = "Chat"
-      st.rerun()
-  with n4:
-    if st.button(
-        f"🛒 ({total_cart_qty})",
-        use_container_width=True,
-        type=(
-            "primary"
-            if st.session_state["page_mode"] == "Checkout"
-            else "secondary"
-        ),
-    ):
-      st.session_state["page_mode"] = "Checkout"
-      st.rerun()
+staff_a, staff_b = st.columns(2)
+with staff_a:
+  if st.button(
+      "🧾 Login Kasir",
+      use_container_width=True,
+      type=(
+          "primary" if st.session_state["page_mode"] == "Kasir" else "secondary"
+      ),
+  ):
+    st.session_state["page_mode"] = "Kasir"
+    st.rerun()
+with staff_b:
+  if st.button(
+      "⚙️ Login Admin",
+      use_container_width=True,
+      type=(
+          "primary" if st.session_state["page_mode"] == "Admin" else "secondary"
+      ),
+  ):
+    st.session_state["page_mode"] = "Admin"
+    st.rerun()
 
-with b_auth:
-  a1, a2 = st.columns(2)
-  with a1:
-    if st.button(
-        "🧾 Login Kasir",
-        use_container_width=True,
-        type=(
-            "primary"
-            if st.session_state["page_mode"] == "Kasir"
-            else "secondary"
-        ),
-    ):
-      st.session_state["page_mode"] = "Kasir"
-      st.rerun()
-  with a2:
-    if st.button(
-        "⚙️ Login Admin",
-        use_container_width=True,
-        type=(
-            "primary"
-            if st.session_state["page_mode"] == "Admin"
-            else "secondary"
-        ),
-    ):
-      st.session_state["page_mode"] = "Admin"
-      st.rerun()
-
+st.write("")
 mode = st.session_state["page_mode"]
 menus_avail = load_menus(only_available=True)
 
 # ==========================================
-# HALAMAN BERANDA (MIRIP REFERENSI VISUAL)
+# BERANDA
 # ==========================================
 if mode == "Beranda":
-  st.image(make_banner_svg(), use_container_width=True)
   st.markdown(
       """
-      <div class="hero-overlay-copy">
-          <div class="hero-script">Pesan Sekarang!</div>
-          <div class="hero-main-title">Rumah Masak Padang</div>
-          <p class="hero-desc">Masakan khas Minang, dengan cita rasa autentik, lezat, dan selalu menggugah selera.</p>
+      <div class="hero-banner-card">
+          <div class="hero-kicker">Pesan Sekarang!</div>
+          <div class="hero-heading">Rumah Masak Padang</div>
+          <p class="hero-subcopy">Masakan khas Minang, dengan cita rasa autentik, lezat, dan selalu menggugah selera.</p>
       </div>
       """,
       unsafe_allow_html=True,
   )
 
-  h_b1, h_b2, _ = st.columns([1.4, 1.5, 3])
-  with h_b1:
+  hb1, hb2 = st.columns(2)
+  with hb1:
     if st.button("🍽️ Lihat Menu", type="primary", use_container_width=True):
       st.session_state["page_mode"] = "Menu"
       st.rerun()
-  with h_b2:
-    if st.button("🛵 Pesan Sekarang", use_container_width=True):
+  with hb2:
+    if st.button("🛵 Pesan Sekarang", type="secondary", use_container_width=True):
       st.session_state["page_mode"] = "Checkout"
       st.rerun()
 
   st.write("")
-  f1, f2, f3, f4 = st.columns(4)
-  for col_f, ico, txt in [
-      (f1, "👨‍🍳", "Rasa Autentik Khas Padang"),
-      (f2, "🛡️", "Bahan Segar Berkualitas"),
-      (f3, "🛵", "Pengantaran Cepat & Aman"),
-      (f4, "👍", "Harga Bersahabat"),
+  u1, u2, u3, u4 = st.columns(4)
+  for col_u, ico, lbl in [
+      (u1, "👨‍🍳", "Rasa Autentik Khas Padang"),
+      (u2, "🛡️", "Bahan Segar Berkualitas"),
+      (u3, "🛵", "Pengantaran Cepat & Aman"),
+      (u4, "👍", "Harga Bersahabat"),
   ]:
-    with col_f:
+    with col_u:
       st.markdown(
-          f"<div class='feature-strip'><div style='font-size:1.5rem;'>{ico}</div><div class='feature-title'>{txt}</div></div>",
+          f"<div class='usp-box'><span style='font-size:1.35rem;'>{ico}</span><div>{lbl}</div></div>",
           unsafe_allow_html=True,
       )
 
-  st.markdown("<div class='section-heading'>Menu Favorit</div>", unsafe_allow_html=True)
+  st.markdown("<div class='sec-title'>Menu Favorit</div>", unsafe_allow_html=True)
   st.markdown(
-      "<div class='section-sub'>Nikmati hidangan terbaik pilihan kami</div>",
+      "<div class='sec-desc'>Nikmati hidangan terbaik pilihan kami</div>",
       unsafe_allow_html=True,
   )
 
-  grid_col, side_col = st.columns([3.8, 1.2])
-  with grid_col:
-    fav_items = menus_avail[:5]
-    if not fav_items:
+  main_g, side_g = st.columns([3.5, 1.5])
+  with main_g:
+    fav_list = menus_avail[:6]
+    if not fav_list:
       st.info("Belum ada menu tersedia.")
     else:
-      for i in range(0, len(fav_items), 3):
-        row_c = st.columns(3)
-        for j in range(3):
-          if i + j >= len(fav_items):
+      for i in range(0, len(fav_list), 2):
+        r_cols = st.columns(2)
+        for j in range(2):
+          if i + j >= len(fav_list):
             continue
-          m = fav_items[i + j]
-          with row_c[j]:
+          m = fav_list[i + j]
+          with r_cols[j]:
             with st.container(border=True):
               st.image(m["foto_url"], use_container_width=True)
               st.markdown(
-                  f"<div class='menu-name-card'>{escape_html(m['nama'])}</div>",
+                  f"<div class='dish-title'>{escape_html(m['nama'])}</div>",
                   unsafe_allow_html=True,
               )
               st.markdown(
-                  f"<div class='menu-price-card'>Rp{m['harga']:,}</div>",
+                  f"<div class='dish-price'>Rp{m['harga']:,}</div>",
                   unsafe_allow_html=True,
               )
               if st.button(
                   "🛒 Pesan Sekarang",
-                  key=f"home_add_{m['id']}",
+                  key=f"hadd_{m['id']}",
                   type="primary",
                   use_container_width=True,
               ):
                 st.session_state["cart"][m["id"]] = (
                     st.session_state["cart"].get(m["id"], 0) + 1
                 )
-                st.toast(f"{m['nama']} ditambahkan ke keranjang!")
+                st.toast(f"{m['nama']} masuk keranjang!")
                 st.rerun()
 
-  with side_col:
+  with side_g:
     st.markdown(
         """
-        <div class="why-box">
-            <div class="why-title">Kenapa Memilih<br>Rumah Masak Padang?</div>
-            <div class="why-item">✅ Masakan autentik khas Minang</div>
-            <div class="why-item">✅ Dimasak dengan bahan pilihan</div>
-            <div class="why-item">✅ Pengantaran tepat waktu</div>
-            <div class="why-item" style="border-bottom:none;">✅ Pemesanan mudah & bisa chat langsung</div>
-            <div class="why-ribbon">Selamat Menikmati!</div>
+        <div class="why-card">
+            <div class="why-heading">Kenapa Memilih<br>Rumah Masak Padang?</div>
+            <div class="why-row">✅ Masakan autentik khas Minang</div>
+            <div class="why-row">✅ Dimasak dengan bahan pilihan</div>
+            <div class="why-row">✅ Pengantaran tepat waktu</div>
+            <div class="why-row" style="border-bottom:none;">✅ Pemesanan mudah & bisa chat langsung</div>
+            <div class="why-footer-tag">Selamat Menikmati!</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 # ==========================================
-# HALAMAN MENU LENGKAP
+# MENU LENGKAP
 # ==========================================
 elif mode == "Menu":
-  st.markdown("<div class='section-heading'>Daftar Menu Masakan Padang</div>", unsafe_allow_html=True)
-  st.markdown("<div class='section-sub'>Pilih menu favorit lalu lanjut ke keranjang atau chat kasir</div>", unsafe_allow_html=True)
+  st.markdown("<div class='sec-title'>Daftar Menu</div>", unsafe_allow_html=True)
+  st.markdown("<div class='sec-desc'>Pilih lauk lalu lanjut ke keranjang</div>", unsafe_allow_html=True)
 
   if not menus_avail:
     st.info("Menu sedang kosong.")
   else:
-    for i in range(0, len(menus_avail), 3):
-      row_c = st.columns(3)
-      for j in range(3):
+    for i in range(0, len(menus_avail), 2):
+      r_cols = st.columns(2)
+      for j in range(2):
         if i + j >= len(menus_avail):
           continue
         m = menus_avail[i + j]
-        with row_c[j]:
+        with r_cols[j]:
           with st.container(border=True):
             st.image(m["foto_url"], use_container_width=True)
             st.markdown(
-                f"<div class='menu-name-card'>{escape_html(m['nama'])}</div>",
+                f"<div class='dish-title'>{escape_html(m['nama'])}</div>",
                 unsafe_allow_html=True,
             )
             st.markdown(
-                f"<div class='menu-price-card'>Rp{m['harga']:,}</div>",
+                f"<div class='dish-price'>Rp{m['harga']:,}</div>",
                 unsafe_allow_html=True,
             )
             if st.button(
                 "🛒 Pesan Sekarang",
-                key=f"menu_add_{m['id']}",
+                key=f"madd_{m['id']}",
                 type="primary",
                 use_container_width=True,
             ):
@@ -751,27 +699,25 @@ elif mode == "Menu":
               st.rerun()
 
 # ==========================================
-# HALAMAN CHECKOUT / PESAN SEKARANG
+# CHECKOUT
 # ==========================================
 elif mode == "Checkout":
   st.subheader("🛒 Keranjang & Kirim Pesanan")
   menu_map = {m["id"]: m for m in menus_avail}
-
-  # Bersihkan item keranjang jika menu sudah tidak tersedia
   st.session_state["cart"] = {
       k: v for k, v in st.session_state["cart"].items() if k in menu_map
   }
 
   if not st.session_state["cart"]:
-    st.info("Keranjang masih kosong. Klik **Pesan Sekarang** pada menu di Beranda atau Menu.")
+    st.info("Keranjang kosong. Klik **Pesan Sekarang** pada menu.")
   else:
     total_bayar = 0
-    rincian_items = []
+    rincian = []
     for mid, qty in list(st.session_state["cart"].items()):
       m = menu_map[mid]
       sub = m["harga"] * qty
       total_bayar += sub
-      rincian_items.append({
+      rincian.append({
           "menu_id": mid,
           "nama": m["nama"],
           "harga": m["harga"],
@@ -783,7 +729,7 @@ elif mode == "Checkout":
         st.write(f"**{m['nama']}** — Rp{m['harga']:,} x {qty}")
       with c2:
         new_q = st.number_input(
-            "Qty", min_value=0, max_value=30, value=qty, key=f"cqty_{mid}"
+            "Qty", min_value=0, max_value=30, value=qty, key=f"cq_{mid}"
         )
         if new_q == 0:
           del st.session_state["cart"][mid]
@@ -797,7 +743,7 @@ elif mode == "Checkout":
     st.divider()
     nama_p = st.text_input("Nama Pembeli *", placeholder="Contoh: Raka")
     alamat_meja = st.text_input(
-        "Alamat Antar / No. Meja *", placeholder="Contoh: Jl. Melati No. 5 / Meja 02"
+        "Alamat Antar / No. Meja *", placeholder="Contoh: Meja 04 / Jl. Melati"
     )
     penyajian = st.selectbox("Penyajian", ["Bungkus", "Piring"])
     kuah_sambal = st.multiselect(
@@ -812,14 +758,14 @@ elif mode == "Checkout":
       if not nama_p.strip() or not alamat_meja.strip():
         st.error("Nama pembeli dan alamat/no. meja wajib diisi.")
       else:
-        ringkas = ", ".join([f"{x['nama']} x{x['qty']}" for x in rincian_items])
+        ringkas = ", ".join([f"{x['nama']} x{x['qty']}" for x in rincian])
         _, dref = orders_ref.add({
             "nama_pembeli": nama_p.strip(),
             "info_meja": alamat_meja.strip(),
             "penyajian": penyajian,
             "kuah_sambal": kuah_sambal,
             "catatan": catatan.strip(),
-            "items": rincian_items,
+            "items": rincian,
             "total": total_bayar,
             "status_bayar": "belum_bayar",
             "status_pesanan": "menunggu",
@@ -839,17 +785,16 @@ elif mode == "Checkout":
         st.session_state["cart"] = {}
         st.session_state["last_order_id"] = dref.id
         st.session_state["page_mode"] = "Chat"
-        st.success(f"Pesanan #{dref.id[:6].upper()} terkirim!")
         st.rerun()
 
 # ==========================================
-# HALAMAN CHAT PESANAN (PEMBELI <-> KASIR/ADMIN)
+# CHAT PESANAN
 # ==========================================
 elif mode == "Chat":
   st.subheader("💬 Ruang Percakapan Pembeli & Kasir / Admin")
   all_ord = load_orders()
   if not all_ord:
-    st.info("Belum ada pesanan yang tercatat.")
+    st.info("Belum ada pesanan.")
   else:
     q_cari = st.text_input(
         "Cari Nama Pembeli atau Kode Pesanan",
@@ -896,7 +841,7 @@ elif mode == "Chat":
         )
 
 # ==========================================
-# HALAMAN LOGIN & PANEL KASIR
+# KASIR
 # ==========================================
 elif mode == "Kasir":
   st.subheader("🧾 Login & Panel Kasir")
@@ -969,7 +914,7 @@ elif mode == "Kasir":
         )
 
 # ==========================================
-# HALAMAN LOGIN & PANEL ADMIN
+# ADMIN
 # ==========================================
 elif mode == "Admin":
   st.subheader("⚙️ Login & Panel Admin")
@@ -993,7 +938,7 @@ elif mode == "Admin":
     )
     with t_menu:
       with st.form("adm_add_menu", clear_on_submit=True):
-        nm = st.text_input("Nama Menu", placeholder="Contoh: Gulai Kepala Ikan")
+        nm = st.text_input("Nama Menu", placeholder="Contoh: Rendang Daging")
         ca, cb = st.columns(2)
         with ca:
           hrg = st.number_input("Harga (Rp)", min_value=1000, step=1000)
@@ -1002,8 +947,8 @@ elif mode == "Admin":
               "Kategori", ["Menu Favorit", "Lauk Satuan", "Minuman"]
           )
         f_url = st.text_input(
-            "URL Foto (Opsional)",
-            placeholder="Kosongkan untuk ilustrasi hidangan otomatis",
+            "URL Foto Makanan (https://...)",
+            placeholder="Tempel link foto makanan asli agar muncul fotonya",
         )
         if st.form_submit_button("Tambah Menu", type="primary"):
           if nm.strip():
@@ -1052,7 +997,7 @@ elif mode == "Admin":
                 key=f"eh_{mid}",
             )
             ef = st.text_input(
-                "URL Foto",
+                "URL Foto (https://...)",
                 value=(
                     ""
                     if str(m.get("foto_url", "")).startswith("data:")
