@@ -1,4 +1,5 @@
 from datetime import datetime
+import urllib.parse
 import firebase_admin
 from firebase_admin import credentials, firestore
 import streamlit as st
@@ -9,7 +10,7 @@ st.set_page_config(
     layout="wide",
 )
 
-# --- GAYA VISUAL & UI CHAT ALA APLIKASI PESANAN PROFESIONAL ---
+# --- GAYA VISUAL HANGAT & UI CHAT PROFESIONAL ---
 st.markdown(
     """
 <style>
@@ -160,6 +161,82 @@ st.markdown(
 )
 
 
+def escape_html(text: str) -> str:
+  return (
+      str(text)
+      .replace("&", "&amp;")
+      .replace("<", "&lt;")
+      .replace(">", "&gt;")
+      .replace('"', "&quot;")
+  )
+
+
+def svg_menu_data_uri(
+    title: str, subtitle: str, bg_top: str, bg_bot: str, accent: str
+) -> str:
+  safe_title = escape_html(title[:28])
+  safe_sub = escape_html(subtitle[:26])
+  svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="{bg_top}"/>
+        <stop offset="100%" stop-color="{bg_bot}"/>
+      </linearGradient>
+    </defs>
+    <rect width="800" height="480" rx="28" fill="url(#g)"/>
+    <ellipse cx="400" cy="245" rx="235" ry="130" fill="#1a0d08" opacity="0.38"/>
+    <ellipse cx="400" cy="238" rx="215" ry="115" fill="#fff8ee"/>
+    <ellipse cx="400" cy="238" rx="182" ry="92" fill="{accent}" opacity="0.22"/>
+    <ellipse cx="365" cy="232" rx="72" ry="44" fill="#ffffff" stroke="#e5d5c0" stroke-width="3"/>
+    <ellipse cx="452" cy="242" rx="68" ry="42" fill="{accent}"/>
+    <circle cx="436" cy="232" r="14" fill="#5e1b0d"/>
+    <circle cx="468" cy="248" r="12" fill="#5e1b0d"/>
+    <rect x="220" y="378" width="360" height="68" rx="16" fill="#1b0d08" opacity="0.78"/>
+    <text x="400" y="408" text-anchor="middle" fill="#ffd97d" font-family="Arial, sans-serif" font-size="23" font-weight="bold">{safe_title}</text>
+    <text x="400" y="434" text-anchor="middle" fill="#f5e7d6" font-family="Arial, sans-serif" font-size="16">{safe_sub}</text>
+  </svg>"""
+  encoded = urllib.parse.quote(svg)
+  return f"data:image/svg+xml;utf8,{encoded}"
+
+
+def get_menu_image(menu_data: dict) -> str:
+  nama = menu_data.get("nama", "Menu Padang")
+  kategori = menu_data.get("kategori", "Paket Nasi")
+  custom_url = (menu_data.get("foto_url") or "").strip()
+
+  if custom_url and "images.unsplash.com" not in custom_url:
+    return custom_url
+
+  nama_low = nama.lower()
+  if "rendang" in nama_low:
+    return svg_menu_data_uri(
+        nama, "Gulai & Rempah Minang", "#3d1208", "#7a2210", "#6e2310"
+    )
+  if "ayam pop" in nama_low:
+    return svg_menu_data_uri(
+        nama, "Khas Minang + Sambal", "#4a2511", "#8c4a1d", "#e8b85c"
+    )
+  if "gulai" in nama_low or "tunjang" in nama_low:
+    return svg_menu_data_uri(
+        nama, "Kuah Gulai Kental", "#522109", "#9e4312", "#f0a524"
+    )
+  if "dendeng" in nama_low or "balado" in nama_low:
+    return svg_menu_data_uri(
+        nama, "Lauk Balado Minang", "#470e0c", "#8f1d18", "#d93829"
+    )
+  if "teh talua" in nama_low or kategori == "Minuman":
+    return svg_menu_data_uri(
+        nama, "Minuman Segar RM Padang", "#1f2e1e", "#3a5a34", "#e6b44c"
+    )
+  if kategori == "Lauk Satuan":
+    return svg_menu_data_uri(
+        nama, "Lauk Satuan Pilihan", "#3b150b", "#7d2c15", "#e06d2b"
+    )
+  return svg_menu_data_uri(
+      nama, "Hidangan Khas Padang", "#2d1109", "#6e2412", "#f2b84b"
+  )
+
+
 @st.cache_resource
 def init_firestore():
   if not firebase_admin._apps:
@@ -176,21 +253,6 @@ db = init_firestore()
 menu_ref = db.collection("menu_padang")
 orders_ref = db.collection("pesanan")
 
-DEFAULT_IMAGES = {
-    "Paket Nasi": (
-        "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=800&q=80"
-    ),
-    "Lauk Satuan": (
-        "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80"
-    ),
-    "Minuman": (
-        "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&q=80"
-    ),
-    "Tambahan": (
-        "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80"
-    ),
-}
-
 QUICK_REPLIES = [
     "Pesanan diterima dan sedang disiapkan dapur (±10 menit).",
     "Kuah gulai dan sambal hijau sudah kami pisahkan sesuai catatan.",
@@ -205,35 +267,35 @@ if not list(menu_ref.limit(1).stream()):
           "harga": 25000,
           "kategori": "Paket Nasi",
           "tersedia": True,
-          "foto_url": DEFAULT_IMAGES["Paket Nasi"],
+          "foto_url": "",
       },
       {
           "nama": "Nasi + Ayam Pop",
           "harga": 23000,
           "kategori": "Paket Nasi",
           "tersedia": True,
-          "foto_url": DEFAULT_IMAGES["Paket Nasi"],
+          "foto_url": "",
       },
       {
           "nama": "Nasi + Gulai Tunjang",
           "harga": 27000,
           "kategori": "Paket Nasi",
           "tersedia": True,
-          "foto_url": DEFAULT_IMAGES["Paket Nasi"],
+          "foto_url": "",
       },
       {
           "nama": "Dendeng Balado (Lauk)",
           "harga": 18000,
           "kategori": "Lauk Satuan",
           "tersedia": True,
-          "foto_url": DEFAULT_IMAGES["Lauk Satuan"],
+          "foto_url": "",
       },
       {
           "nama": "Es Teh Talua",
           "harga": 12000,
           "kategori": "Minuman",
           "tersedia": True,
-          "foto_url": DEFAULT_IMAGES["Minuman"],
+          "foto_url": "",
       },
   ]
   for m in default_menus:
@@ -245,10 +307,7 @@ def load_menus(only_available=False):
   for d in menu_ref.stream():
     data = d.to_dict()
     data["id"] = d.id
-    if not data.get("foto_url"):
-      data["foto_url"] = DEFAULT_IMAGES.get(
-          data.get("kategori", "Paket Nasi"), DEFAULT_IMAGES["Paket Nasi"]
-      )
+    data["foto_url"] = get_menu_image(data)
     if only_available and not data.get("tersedia", True):
       continue
     items.append(data)
@@ -274,13 +333,15 @@ def get_order_by_id(order_id: str):
   return data
 
 
-def append_chat_message(order_id: str, sender_role: str, sender_label: str, text: str):
+def append_chat_message(
+    order_id: str, sender_role: str, sender_label: str, text: str
+):
   pesan = text.strip()
   if not pesan:
     return False
   orders_ref.document(order_id).update({
       "chat_logs": firestore.ArrayUnion([{
-          "role": sender_role,  # "Pembeli" | "Kasir" | "Admin"
+          "role": sender_role,
           "sender": sender_label,
           "text": pesan,
           "jam": datetime.now().strftime("%H:%M"),
@@ -296,22 +357,10 @@ def get_pin(role_key: str, default_pin: str) -> str:
   return default_pin
 
 
-def escape_html(text: str) -> str:
-  return (
-      str(text)
-      .replace("&", "&amp;")
-      .replace("<", "&lt;")
-      .replace(">", "&gt;")
-      .replace('"', "&quot;")
-  )
-
-
 @st.fragment(run_every=4)
-def render_pro_chat_room(order_id: str, viewer_role: str, viewer_label: str, key_prefix: str):
-  """
-  viewer_role: 'Pembeli' | 'Kasir' | 'Admin'
-  Pesan dari viewer_role tampil di kanan (bubble utama); pesan dari pihak lain di kiri.
-  """
+def render_pro_chat_room(
+    order_id: str, viewer_role: str, viewer_label: str, key_prefix: str
+):
   live_order = get_order_by_id(order_id)
   if not live_order:
     st.warning("Data pesanan tidak ditemukan.")
@@ -371,15 +420,20 @@ def render_pro_chat_room(order_id: str, viewer_role: str, viewer_label: str, key
       )
     bubbles_html = "\n".join(parts)
 
-  st.markdown(f'<div class="chat-stream">{bubbles_html}</div>', unsafe_allow_html=True)
+  st.markdown(
+      f'<div class="chat-stream">{bubbles_html}</div>', unsafe_allow_html=True
+  )
 
-  # Balasan cepat khusus Kasir / Admin
   if viewer_role in ["Kasir", "Admin"]:
     q_cols = st.columns(2)
     for idx_q, tpl in enumerate(QUICK_REPLIES):
       with q_cols[idx_q % 2]:
         short_lbl = tpl[:34] + ("..." if len(tpl) > 34 else "")
-        if st.button(f"⚡ {short_lbl}", key=f"qr_{key_prefix}_{order_id}_{idx_q}", use_container_width=True):
+        if st.button(
+            f"⚡ {short_lbl}",
+            key=f"qr_{key_prefix}_{order_id}_{idx_q}",
+            use_container_width=True,
+        ):
           append_chat_message(order_id, viewer_role, viewer_label, tpl)
           st.rerun(scope="fragment")
 
@@ -392,7 +446,9 @@ def render_pro_chat_room(order_id: str, viewer_role: str, viewer_label: str, key
           label_visibility="collapsed",
       )
     with c_btn:
-      kirim = st.form_submit_button("Kirim", type="primary", use_container_width=True)
+      kirim = st.form_submit_button(
+          "Kirim", type="primary", use_container_width=True
+      )
     if kirim and pesan_baru.strip():
       append_chat_message(order_id, viewer_role, viewer_label, pesan_baru)
       st.rerun(scope="fragment")
@@ -424,7 +480,11 @@ with nav1:
   if st.button(
       "🛍️ Pembeli",
       use_container_width=True,
-      type="primary" if st.session_state["active_role"] == "Pembeli" else "secondary",
+      type=(
+          "primary"
+          if st.session_state["active_role"] == "Pembeli"
+          else "secondary"
+      ),
   ):
     st.session_state["active_role"] = "Pembeli"
     st.rerun()
@@ -432,7 +492,11 @@ with nav2:
   if st.button(
       "🧾 Kasir",
       use_container_width=True,
-      type="primary" if st.session_state["active_role"] == "Kasir" else "secondary",
+      type=(
+          "primary"
+          if st.session_state["active_role"] == "Kasir"
+          else "secondary"
+      ),
   ):
     st.session_state["active_role"] = "Kasir"
     st.rerun()
@@ -440,7 +504,11 @@ with nav3:
   if st.button(
       "⚙️ Admin",
       use_container_width=True,
-      type="primary" if st.session_state["active_role"] == "Admin" else "secondary",
+      type=(
+          "primary"
+          if st.session_state["active_role"] == "Admin"
+          else "secondary"
+      ),
   ):
     st.session_state["active_role"] = "Admin"
     st.rerun()
@@ -502,10 +570,10 @@ if role == "Pembeli":
             with st.container(border=True):
               st.image(m["foto_url"], use_container_width=True)
               st.markdown(
-                  f"<div class='menu-card-meta'>{m.get('kategori', 'Menu')}</div>",
+                  f"<div class='menu-card-meta'>{escape_html(m.get('kategori', 'Menu'))}</div>",
                   unsafe_allow_html=True,
               )
-              st.markdown(f"**{m['nama']}**")
+              st.markdown(f"**{escape_html(m['nama'])}**")
               st.markdown(
                   f"<div class='menu-price'>Rp{m['harga']:,}</div>",
                   unsafe_allow_html=True,
@@ -595,7 +663,9 @@ if role == "Pembeli":
         st.warning("Pesanan tidak ditemukan.")
       else:
         options_map = {
-            f"#{o['id'][:6].upper()} — {o.get('nama_pembeli')} ({o.get('status_pesanan', 'menunggu')})": o["id"]
+            f"#{o['id'][:6].upper()} — {o.get('nama_pembeli')} ({o.get('status_pesanan', 'menunggu')})": (
+                o["id"]
+            )
             for o in matched
         }
         default_idx = 0
@@ -701,7 +771,8 @@ elif role == "Kasir":
         )
         kuah_str = ", ".join(o.get("kuah_sambal", [])) or "-"
         st.write(
-            f"Penyajian: **{o.get('penyajian', '-')}** | Kuah/Sambal: `{kuah_str}` | Catatan: `{o.get('catatan') or '-'}`"
+            f"Penyajian: **{o.get('penyajian', '-')}** | Kuah/Sambal:"
+            f" `{kuah_str}` | Catatan: `{o.get('catatan') or '-'}`"
         )
         for item in o.get("items", []):
           st.caption(f"• {item['nama']} x{item['qty']} = Rp{item['subtotal']:,}")
@@ -728,7 +799,9 @@ elif role == "Kasir":
         with c_simpan:
           st.write("")
           st.write("")
-          if st.button("Update Status", key=f"save_st_{oid}", use_container_width=True):
+          if st.button(
+              "Update Status", key=f"save_st_{oid}", use_container_width=True
+          ):
             orders_ref.document(oid).update({
                 "status_bayar": new_bayar,
                 "status_pesanan": new_status,
@@ -744,10 +817,10 @@ elif role == "Kasir":
         )
 
 # ==========================================
-# 3. HALAMAN ADMIN
+# 3. HALAMAN ADMIN (KELOLA + EDIT MENU & FOTO + CHAT)
 # ==========================================
 elif role == "Admin":
-  st.header("Panel Admin — Menu, Foto & Live Chat")
+  st.header("Panel Admin — Menu, Edit Harga/Foto & Live Chat")
 
   expected_admin_pin = get_pin("admin_pin", "9999")
   if not st.session_state["admin_auth"]:
@@ -765,7 +838,7 @@ elif role == "Admin":
     st.rerun()
 
   admin_tab1, admin_tab2 = st.tabs(
-      ["🍛 Kelola Menu & Foto", "💬 Pantau & Chat Pesanan"]
+      ["🍛 Kelola & Edit Menu", "💬 Pantau & Chat Pesanan"]
   )
 
   with admin_tab1:
@@ -783,24 +856,19 @@ elif role == "Admin":
         )
       foto_baru = st.text_input(
           "URL Foto Makanan (Opsional)",
-          placeholder="https://... (kosongkan jika ingin pakai foto bawaan kategori)",
+          placeholder=(
+              "Kosongkan agar otomatis pakai ilustrasi khas Padang sesuai menu"
+          ),
       )
       tersedia_baru = st.checkbox("Tersedia", value=True)
 
       if st.form_submit_button("Tambah ke Menu", type="primary"):
         if nama_baru.strip():
-          final_foto = (
-              foto_baru.strip()
-              if foto_baru.strip()
-              else DEFAULT_IMAGES.get(
-                  kategori_baru, DEFAULT_IMAGES["Paket Nasi"]
-              )
-          )
           menu_ref.add({
               "nama": nama_baru.strip(),
               "harga": int(harga_baru),
               "kategori": kategori_baru,
-              "foto_url": final_foto,
+              "foto_url": foto_baru.strip(),
               "tersedia": tersedia_baru,
           })
           st.success("Menu berhasil ditambahkan.")
@@ -808,14 +876,16 @@ elif role == "Admin":
         else:
           st.error("Nama menu tidak boleh kosong.")
 
-    st.subheader("Daftar Seluruh Menu")
+    st.subheader("Daftar & Edit Seluruh Menu")
+    kat_opts = ["Paket Nasi", "Lauk Satuan", "Minuman", "Tambahan"]
     for m in load_menus(only_available=False):
+      mid = m["id"]
       with st.container(border=True):
-        c_img, c_info, c_act = st.columns([1.2, 2.5, 1.5])
+        c_img, c_info, c_act = st.columns([1.2, 2.6, 1.4])
         with c_img:
           st.image(m["foto_url"], use_container_width=True)
         with c_info:
-          st.markdown(f"**{m['nama']}**")
+          st.markdown(f"**{escape_html(m['nama'])}**")
           st.caption(
               f"{m.get('kategori', '-')} • **Rp{m['harga']:,}** • "
               f"{'Tersedia' if m.get('tersedia', True) else 'Habis'}"
@@ -824,14 +894,76 @@ elif role == "Admin":
           is_avail = m.get("tersedia", True)
           if st.button(
               "Set Habis" if is_avail else "Set Tersedia",
-              key=f"avail_{m['id']}",
+              key=f"avail_{mid}",
               use_container_width=True,
           ):
-            menu_ref.document(m["id"]).update({"tersedia": not is_avail})
+            menu_ref.document(mid).update({"tersedia": not is_avail})
             st.rerun()
-          if st.button("Hapus", key=f"del_{m['id']}", use_container_width=True):
-            menu_ref.document(m["id"]).delete()
+          if st.button("Hapus", key=f"del_{mid}", use_container_width=True):
+            menu_ref.document(mid).delete()
             st.rerun()
+
+        with st.expander("✏️ Edit Nama, Harga, Kategori & Foto"):
+          edit_nama = st.text_input(
+              "Nama Menu", value=m.get("nama", ""), key=f"enama_{mid}"
+          )
+          e_c1, e_c2 = st.columns(2)
+          with e_c1:
+            edit_harga = st.number_input(
+                "Harga (Rp)",
+                min_value=1000,
+                step=1000,
+                value=int(m.get("harga", 15000)),
+                key=f"eharga_{mid}",
+            )
+          with e_c2:
+            cur_kat = m.get("kategori", "Paket Nasi")
+            idx_kat = kat_opts.index(cur_kat) if cur_kat in kat_opts else 0
+            edit_kat = st.selectbox(
+                "Kategori", kat_opts, index=idx_kat, key=f"ekat_{mid}"
+            )
+          edit_foto = st.text_input(
+              "URL Foto Custom (kosongkan untuk ilustrasi Padang otomatis)",
+              value=(
+                  ""
+                  if "images.unsplash.com" in str(m.get("foto_url", ""))
+                  and not str(m.get("foto_url", "")).startswith("data:")
+                  else (
+                      ""
+                      if str(m.get("foto_url", "")).startswith("data:")
+                      else str(m.get("foto_url", ""))
+                  )
+              ),
+              key=f"efoto_{mid}",
+          )
+          b_simpan, b_reset_img = st.columns(2)
+          with b_simpan:
+            if st.button(
+                "Simpan Perubahan",
+                key=f"save_edit_{mid}",
+                type="primary",
+                use_container_width=True,
+            ):
+              if edit_nama.strip():
+                menu_ref.document(mid).update({
+                    "nama": edit_nama.strip(),
+                    "harga": int(edit_harga),
+                    "kategori": edit_kat,
+                    "foto_url": edit_foto.strip(),
+                })
+                st.success("Menu diperbarui.")
+                st.rerun()
+              else:
+                st.error("Nama menu tidak boleh kosong.")
+          with b_reset_img:
+            if st.button(
+                "Pakai Ilustrasi Padang",
+                key=f"reset_img_{mid}",
+                use_container_width=True,
+            ):
+              menu_ref.document(mid).update({"foto_url": ""})
+              st.success("Dikembalikan ke ilustrasi Padang otomatis.")
+              st.rerun()
 
   with admin_tab2:
     st.subheader("Live Chat Admin dengan Pembeli / Kasir")
