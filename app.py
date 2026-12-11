@@ -18,8 +18,8 @@ except Exception:
 # ==========================================
 NAMA_USAHA = "Rumah Masak Padang"
 TAGLINE = "Lezatnya Masakan Minang di Rumah Anda"
-TELEPON = "0812 3456 7890"
-WA_NUMBER = "6281234567890"  # format internasional tanpa + atau 0 di depan
+TELEPON = "0882 2662 1362"
+WA_NUMBER = "6288226621362"  # format internasional tanpa + atau 0 di depan
 ALAMAT = "Jl. Melati No. 123, Padang"
 JAM_BUKA = "Buka Setiap Hari 08.00 – 21.00 WIB"
 INSTAGRAM_URL = ""  # isi link untuk memunculkan ikonnya
