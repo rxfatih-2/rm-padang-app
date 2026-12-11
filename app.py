@@ -143,150 +143,184 @@ def B(kind: str, scope: str = "", child: str = "") -> str:
 
 
 CSS_BASE = """
-@import url('https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 #MainMenu, footer, header[data-testid="stHeader"], [data-testid="stToolbar"],
 [data-testid="stDecoration"], [data-testid="stStatusWidget"] { display: none !important; }
 
 .stApp {
-  background: linear-gradient(180deg, #fdf7ef 0%, #f8ecdc 100%) !important;
-  color: #24130d !important;
+  background: #fbf6ef !important;
+  color: #1a0f0b !important;
   font-family: 'Plus Jakarta Sans', sans-serif;
 }
-.block-container { max-width: 1240px !important; padding: 0 1.2rem 2.5rem !important; }
-.stApp h1, .stApp h2, .stApp h3 { color: #24130d !important; }
-.stApp label p, .stApp [data-testid="stWidgetLabel"] p { color: #3a2418 !important; }
-.stApp input, .stApp textarea { color: #24130d !important; background: #ffffff !important; }
+.block-container { max-width: 1240px !important; padding: 0 1.5rem 3rem !important; }
+.stApp h1, .stApp h2, .stApp h3 { color: #1a0f0b !important; letter-spacing: -0.01em; }
+.stApp label p, .stApp [data-testid="stWidgetLabel"] p { color: #3a2418 !important; font-weight: 600; }
+.stApp input, .stApp textarea { color: #1a0f0b !important; background: #fff !important; border-radius: 10px !important; }
 .stApp [data-baseweb="select"] > div, .stApp [data-baseweb="input"] > div {
-  background: #ffffff !important; color: #24130d !important;
+  background: #fff !important; color: #1a0f0b !important; border-radius: 10px !important;
 }
-.stApp [data-testid="stHorizontalBlock"] { gap: .7rem; }
+.stApp [data-testid="stHorizontalBlock"] { gap: .8rem; }
 
 /* ---------- Top bar ---------- */
 .topbar {
-  background: #6b1411; border-radius: 0 0 12px 12px; padding: 10px 22px;
+  background: #1a0f0b;
+  border-radius: 0 0 14px 14px;
+  padding: 11px 26px;
   display: flex; justify-content: space-between; align-items: center;
-  flex-wrap: wrap; gap: 8px 24px; font-size: .85rem; font-weight: 500;
+  flex-wrap: wrap; gap: 8px 28px; font-size: .82rem; font-weight: 500;
+  letter-spacing: .01em;
+  border-bottom: 1px solid rgba(255,255,255,.06);
 }
-.topbar, .topbar * { color: #ffffff !important; }
-.topbar-info { display: flex; flex-wrap: wrap; gap: 6px 26px; }
-.topbar .ico { font-style: normal; margin-right: 6px; filter: brightness(0) invert(1); }
+.topbar, .topbar * { color: rgba(255,255,255,.92) !important; }
+.topbar-info { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.topbar-info span { display: inline-flex; align-items: center; gap: 8px; }
+.topbar-info svg { opacity: .75; flex: none; }
 .topbar-social { display: flex; gap: 14px; align-items: center; }
-.topbar-social a { display: flex; text-decoration: none; }
+.topbar-social a { display: flex; text-decoration: none; opacity: .9; transition: opacity .2s; }
+.topbar-social a:hover { opacity: 1; }
 
 /* ---------- Navbar ---------- */
-.st-key-navbar { padding: 10px 4px 6px; }
+.st-key-navbar { padding: 14px 2px 8px; }
 .st-key-navbar [data-testid="stHorizontalBlock"] { align-items: center; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 14px; }
 .brand-logo { height: 64px; width: auto; mix-blend-mode: multiply; }
 .brand-emoji { font-size: 2.4rem; }
 .brand-name {
   font-family: 'Playfair Display', Georgia, serif; font-weight: 800;
-  font-size: 1.55rem; line-height: 1.02; color: #a01812 !important;
+  font-size: 1.5rem; line-height: 1.05; color: #9e1914 !important;
+  letter-spacing: -0.02em;
 }
-.brand-tag { font-size: .74rem; font-weight: 700; color: #3a2418 !important; margin-top: 5px; }
+.brand-tag { font-size: .72rem; font-weight: 600; color: #6b5345 !important; margin-top: 6px; letter-spacing: .04em; text-transform: uppercase; }
 
 /* ---------- Hero ---------- */
 .st-key-hero {
   background:
-    linear-gradient(90deg, #1c0a06 0%, rgba(28,10,6,.94) 30%, rgba(28,10,6,.5) 58%, rgba(28,10,6,0) 85%),
-    url("__HERO__") right center / cover no-repeat, #2a0f08;
-  border-radius: 16px; padding: 44px 40px 34px; min-height: 340px;
-  box-shadow: inset 0 -7px 0 #a01812; gap: .35rem;
+    linear-gradient(100deg, #140503 0%, #1f0805 38%, rgba(31,8,5,.55) 68%, rgba(31,8,5,.02) 100%),
+    url("__HERO__") right center / cover no-repeat, #140503;
+  border-radius: 20px;
+  padding: 56px 52px 48px;
+  min-height: 420px;
+  box-shadow: 0 -6px 0 #9e1914 inset, 0 24px 64px rgba(20,5,3,.28);
+  display: flex; flex-direction: column; justify-content: center;
 }
 .hero-kicker {
-  font-family: 'Kaushan Script', cursive; font-size: 2.1rem; line-height: 1.1;
-  color: #f5b82e !important;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: .76rem; font-weight: 800; letter-spacing: .24em;
+  text-transform: uppercase; color: #e5b53a !important;
+  margin-bottom: 16px;
 }
 .hero-heading {
-  font-family: 'Playfair Display', Georgia, serif; font-weight: 800;
-  font-size: clamp(2.2rem, 5.2vw, 3.9rem); line-height: 1.08;
-  color: #ffffff !important; margin: 2px 0 10px;
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 900;
+  font-size: clamp(2.4rem, 5.4vw, 4rem); line-height: 1.04;
+  color: #fff !important; margin: 0 0 16px; max-width: 640px;
+  letter-spacing: -0.02em;
 }
 .hero-sub {
-  font-size: 1.08rem; line-height: 1.5; color: #ffffff !important;
-  max-width: 480px; margin: 0 0 14px;
+  font-size: 1.08rem; line-height: 1.6; color: rgba(255,255,255,.86) !important;
+  max-width: 500px; margin: 0 0 28px;
 }
-.st-key-row_hero { max-width: 440px; }
+.st-key-row_hero { max-width: 460px; }
 
 /* ---------- USP ---------- */
-.usp-strip { display: grid; grid-template-columns: repeat(4, 1fr); margin: 20px 0 6px; }
+.usp-strip {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  margin: 26px 0 8px; background: #fff;
+  border: 1px solid #ece0cf; border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(26,15,11,.04), 0 6px 20px rgba(26,15,11,.06);
+  overflow: hidden;
+}
 .usp-item {
   display: flex; align-items: center; justify-content: center; gap: 14px;
-  padding: 6px 10px; border-right: 1.5px solid rgba(160,24,18,.4);
+  padding: 20px 16px; border-right: 1px solid #f2e9db;
 }
 .usp-item:last-child { border-right: none; }
 .usp-ico {
-  width: 54px; height: 54px; border-radius: 50%; background: #a01812; flex: none;
-  display: flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; border-radius: 12px; background: #fdf0e0;
+  flex: none; display: flex; align-items: center; justify-content: center;
 }
-.usp-ico i { font-style: normal; font-size: 1.5rem; filter: brightness(0) invert(1); }
-.usp-txt { font-weight: 600; font-size: .95rem; line-height: 1.25; color: #24130d !important; }
+.usp-ico svg { width: 24px; height: 24px; stroke: #9e1914; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.usp-txt { font-weight: 700; font-size: .9rem; line-height: 1.3; color: #1a0f0b !important; }
 
 /* ---------- Judul seksi ---------- */
 .sec-head {
-  display: flex; align-items: center; justify-content: center; gap: 18px; margin: 22px 0 2px;
+  display: flex; align-items: center; justify-content: center; gap: 20px;
+  margin: 38px 0 4px;
 }
 .sec-head span {
   font-family: 'Playfair Display', Georgia, serif; font-weight: 800;
-  font-size: 2rem; color: #a01812 !important;
+  font-size: 2.1rem; color: #9e1914 !important; white-space: nowrap;
+  letter-spacing: -0.01em;
 }
 .sec-head::before, .sec-head::after {
-  content: ""; height: 2px; width: min(18vw, 170px); background: #a01812; opacity: .85;
+  content: ""; height: 2px; width: min(16vw, 140px);
 }
-.sec-desc { text-align: center; color: #4a3226 !important; font-size: .98rem; margin-bottom: 16px; }
+.sec-head::before { background: linear-gradient(90deg, transparent, #9e1914); opacity: .7; }
+.sec-head::after  { background: linear-gradient(90deg, #9e1914, transparent); opacity: .7; }
+.sec-desc {
+  text-align: center; color: #6b5345 !important; font-size: 1rem;
+  margin: 0 auto 24px; max-width: 540px; line-height: 1.55;
+}
 
 /* ---------- Kartu menu ---------- */
 [class*="st-key-card_"] {
-  background: #ffffff; border: 1px solid #efe3d1; border-radius: 14px; overflow: hidden;
-  box-shadow: 0 4px 14px rgba(94,50,20,.12); padding: 0 0 14px 0; gap: .3rem;
+  background: #fff; border: 1px solid #ece0cf; border-radius: 16px;
+  overflow: hidden; box-shadow: 0 1px 2px rgba(26,15,11,.04), 0 8px 24px rgba(26,15,11,.08);
+  padding: 0 0 16px 0; gap: .3rem;
 }
 [class*="st-key-card_"] [data-testid="stImage"] img {
   width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 0; display: block;
+  transition: transform .35s ease;
 }
-[class*="st-key-card_"] .stButton, [class*="st-key-card_"] [data-testid="stButton"] { padding: 0 12px; }
+[class*="st-key-card_"]:hover [data-testid="stImage"] img { transform: scale(1.04); }
+[class*="st-key-card_"] .stButton, [class*="st-key-card_"] [data-testid="stButton"] { padding: 0 14px; }
 .dish-title {
-  font-weight: 800; font-size: .98rem; text-align: center; color: #21110c !important;
-  padding: 8px 10px 0; line-height: 1.25;
+  font-weight: 800; font-size: 1rem; text-align: center; color: #1a0f0b !important;
+  padding: 12px 12px 0; line-height: 1.3; letter-spacing: -0.01em;
 }
-.dish-price { font-weight: 700; font-size: .95rem; text-align: center; color: #a01812 !important; margin-bottom: 4px; }
+.dish-price {
+  font-weight: 800; font-size: 1rem; text-align: center;
+  color: #9e1914 !important; margin-bottom: 8px;
+}
 
 /* ---------- Kartu "Kenapa Memilih" ---------- */
 .why-card {
-  background: #fffaf4; border: 1px solid #ecd9c0; border-radius: 14px;
-  padding: 16px 14px; box-shadow: 0 4px 14px rgba(94,50,20,.1);
+  background: #fffaf4; border: 1px solid #ecd9c0; border-radius: 16px;
+  padding: 20px 18px; box-shadow: 0 1px 2px rgba(26,15,11,.04), 0 8px 24px rgba(26,15,11,.08);
+  height: 100%;
 }
 .why-heading {
-  font-family: 'Kaushan Script', cursive; color: #a01812 !important;
-  font-size: 1.12rem; line-height: 1.25; text-align: center; margin-bottom: 10px;
+  font-family: 'Playfair Display', Georgia, serif; color: #9e1914 !important;
+  font-size: 1.28rem; line-height: 1.25; text-align: center; margin-bottom: 14px;
+  font-weight: 800;
 }
-.why-row { display: flex; gap: 9px; align-items: flex-start; font-size: .84rem; line-height: 1.3; padding: 7px 0; color: #24130d !important; }
+.why-row { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; line-height: 1.35; padding: 8px 0; color: #1a0f0b !important; }
 .chk {
-  flex: none; width: 17px; height: 17px; border-radius: 50%; background: #a01812;
-  color: #ffffff !important; font-size: .62rem; margin-top: 1px;
+  flex: none; width: 18px; height: 18px; border-radius: 50%; background: #9e1914;
+  color: #fff !important; font-size: .62rem; margin-top: 1px;
   display: flex; align-items: center; justify-content: center;
 }
 .why-tag {
-  margin: 14px -4px 0; background: #a01812; color: #ffffff !important;
-  font-family: 'Kaushan Script', cursive; font-size: 1.05rem; text-align: center;
-  padding: 10px 12px; transform: rotate(-3deg);
-  clip-path: polygon(2% 12%, 12% 0, 40% 8%, 70% 0, 98% 10%, 100% 55%, 96% 100%, 60% 92%, 30% 100%, 4% 90%, 0 50%);
+  margin: 16px -4px 0; background: #9e1914; color: #fff !important;
+  font-family: 'Playfair Display', serif; font-weight: 800; font-size: 1rem;
+  text-align: center; padding: 12px 12px; letter-spacing: .04em;
+  border-radius: 10px;
 }
 
 /* ---------- Footer ---------- */
-.st-key-row_staf { max-width: 340px; margin: 18px auto 0; }
-.foot { text-align: center; font-size: .78rem; color: #6a5043 !important; margin-top: 10px; }
+.st-key-row_staf { max-width: 340px; margin: 28px auto 0; }
+.foot { text-align: center; font-size: .78rem; color: #8a7060 !important; margin-top: 14px; letter-spacing: .02em; }
 
 /* ---------- Chat ---------- */
-.chat-wrap { background: #ffffff !important; border: 1px solid #e3d3bc; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-.c-row-r { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-.c-row-l { display: flex; justify-content: flex-start; margin-bottom: 8px; }
-.c-bub-r { max-width: 82%; background: #9e1914 !important; border-radius: 14px 14px 4px 14px; padding: 8px 12px; }
-.c-bub-r, .c-bub-r * { color: #ffffff !important; }
-.c-bub-l { max-width: 82%; background: #f3eadc !important; border: 1px solid #decbb2; border-radius: 14px 14px 14px 4px; padding: 8px 12px; }
-.c-bub-l, .c-bub-l * { color: #24130d !important; }
-.c-meta { font-size: .72rem; font-weight: 700; margin-bottom: 2px; }
-.c-time { font-size: .68rem; text-align: right; opacity: .75; margin-top: 3px; }
+.chat-wrap { background: #fff !important; border: 1px solid #e3d3bc; border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(26,15,11,.04); }
+.c-row-r { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.c-row-l { display: flex; justify-content: flex-start; margin-bottom: 10px; }
+.c-bub-r { max-width: 82%; background: #9e1914 !important; border-radius: 16px 16px 4px 16px; padding: 9px 14px; }
+.c-bub-r, .c-bub-r * { color: #fff !important; }
+.c-bub-l { max-width: 82%; background: #f3eadc !important; border: 1px solid #decbb2; border-radius: 16px 16px 16px 4px; padding: 9px 14px; }
+.c-bub-l, .c-bub-l * { color: #1a0f0b !important; }
+.c-meta { font-size: .72rem; font-weight: 800; margin-bottom: 3px; letter-spacing: .02em; }
+.c-time { font-size: .68rem; text-align: right; opacity: .65; margin-top: 4px; }
 
 /* ---------- HP ---------- */
 [class*="st-key-row_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; }
@@ -294,22 +328,24 @@ CSS_BASE = """
   min-width: 0 !important; flex: 1 1 0 !important; width: auto !important;
 }
 @media (max-width: 820px) {
-  .usp-strip { grid-template-columns: repeat(2, 1fr); gap: 10px 0; }
+  .usp-strip { grid-template-columns: repeat(2, 1fr); }
   .usp-item:nth-child(2) { border-right: none; }
-  .usp-ico { width: 44px; height: 44px; }
+  .usp-item { padding: 16px 12px; }
+  .usp-ico { width: 40px; height: 40px; }
   .usp-txt { font-size: .82rem; }
 }
 @media (max-width: 640px) {
-  .topbar { padding: 8px 14px; font-size: .76rem; }
-  .topbar-info { flex-direction: column; gap: 2px; }
+  .topbar { padding: 9px 14px; font-size: .76rem; }
+  .topbar-info { flex-direction: column; gap: 3px; }
   .brand-logo { height: 50px; }
-  .brand-name { font-size: 1.3rem; }
+  .brand-name { font-size: 1.28rem; }
   .st-key-hero {
-    padding: 28px 20px 24px; min-height: 0;
-    background: linear-gradient(rgba(28,10,6,.8), rgba(28,10,6,.8)), url("__HERO__") center / cover no-repeat, #2a0f08;
+    padding: 32px 22px 28px; min-height: 0; border-radius: 16px;
+    background: linear-gradient(rgba(20,5,3,.82), rgba(20,5,3,.82)), url("__HERO__") center / cover no-repeat, #140503;
   }
-  .hero-kicker { font-size: 1.7rem; }
-  .sec-head span { font-size: 1.6rem; }
+  .hero-heading { font-size: 2.2rem; }
+  .hero-sub { font-size: .98rem; }
+  .sec-head span { font-size: 1.7rem; }
   .sec-head::before, .sec-head::after { width: 10vw; }
   .st-key-navbar [data-testid="stColumn"]:first-child, .st-key-navbar [data-testid="column"]:first-child {
     flex: 1 1 100% !important; min-width: 100% !important;
@@ -328,30 +364,31 @@ CSS_BASE = """
 """
 
 CSS_BTN = (
-    # Tombol utama: merah
-    B("primary") + "{background:#a01812 !important;color:#fff !important;"
+    # Tombol utama: merah pekat
+    B("primary") + "{background:#9e1914 !important;color:#fff !important;"
     "border:1px solid #7d120e !important;border-radius:999px !important;"
-    "font-weight:700 !important;min-height:2.4rem;white-space:nowrap;}"
-    + B("primary", child=":hover") + "{background:#b8211a !important;}"
+    "font-weight:700 !important;min-height:2.5rem;letter-spacing:.01em;"
+    "transition:background .2s ease, box-shadow .2s ease;box-shadow:0 2px 6px rgba(158,25,20,.25);}"
+    + B("primary", child=":hover") + "{background:#b8211a !important;box-shadow:0 4px 12px rgba(158,25,20,.35);}"
     + B("primary", child=" *") + "{color:#fff !important;}"
-    # Tombol sekunder: putih
-    + B("secondary") + "{background:#fff !important;color:#24130d !important;"
-    "border:1px solid #cbb69a !important;border-radius:999px !important;"
-    "font-weight:700 !important;min-height:2.4rem;}"
-    + B("secondary", child=" *") + "{color:#24130d !important;}"
-    # Navbar: menu aktif = kotak merah, lainnya teks biasa
+    # Tombol sekunder: putih, garis tipis
+    + B("secondary") + "{background:#fff !important;color:#1a0f0b !important;"
+    "border:1.5px solid #d6c3a8 !important;border-radius:999px !important;"
+    "font-weight:700 !important;min-height:2.5rem;transition:all .2s ease;}"
+    + B("secondary", child=":hover") + "{border-color:#9e1914 !important;color:#9e1914 !important;}"
+    + B("secondary", child=" *") + "{color:inherit !important;}"
+    # Navbar
     + B("primary", ".st-key-navbar") + "{border-radius:10px !important;}"
     + B("secondary", ".st-key-navbar") + "{background:transparent !important;"
     "border:none !important;box-shadow:none !important;border-radius:10px !important;}"
-    + B("secondary", ".st-key-navbar", ":hover") + "{background:#f3e2cf !important;}"
+    + B("secondary", ".st-key-navbar", ":hover") + "{background:#f3e2cf !important;color:#9e1914 !important;}"
     + B("primary", ".st-key-nav_cart") + "{border-radius:999px !important;}"
     # Tombol di hero
-    + B("secondary", ".st-key-hero") + "{background:transparent !important;"
-    "border:2px solid #fff !important;}"
+    + B("secondary", ".st-key-hero") + "{background:transparent !important;border:2px solid rgba(255,255,255,.9) !important;}"
     + B("secondary", ".st-key-hero", " *") + "{color:#fff !important;}"
+    + B("secondary", ".st-key-hero", ":hover") + "{background:rgba(255,255,255,.1) !important;}"
     # Tombol di kartu menu
-    + B("primary", '[class*="st-key-card_"]') + "{font-size:.82rem !important;"
-    "padding:.2rem .4rem !important;}"
+    + B("primary", '[class*="st-key-card_"]') + "{font-size:.82rem !important;padding:.25rem .5rem !important;min-height:2.2rem;}"
 )
 
 # ==========================================
@@ -382,24 +419,41 @@ QUICK_REPLIES = [
 ]
 
 
+# ==========================================
+# SEED 13 MENU (sesuai foto di assets_data.py)
+# ==========================================
+MENU_SEED = [
+    # (nama, harga, kategori) → otomatis match foto via ATURAN_FOTO
+    ("Nasi Rendang",    35000, "Paket Nasi"),
+    ("Nasi Ayam",       30000, "Paket Nasi"),
+    ("Nasi Tunjang",    35000, "Paket Nasi"),
+    ("Nasi Dadar",      25000, "Paket Nasi"),
+    ("Rendang Daging",  45000, "Lauk Satuan"),
+    ("Ayam Gulai",      35000, "Lauk Satuan"),
+    ("Ayam Bakar",      35000, "Lauk Satuan"),
+    ("Dendeng Balado",  40000, "Lauk Satuan"),
+    ("Paru Balado",     30000, "Lauk Satuan"),
+    ("Telur Balado",    18000, "Lauk Satuan"),
+    ("Sayur Nangka",    20000, "Lauk Satuan"),
+    ("Ikan Gulai",      40000, "Lauk Satuan"),
+    ("Teh Talua",       15000, "Minuman"),
+]
+
+
 @st.cache_resource
 def seed_menu_sekali():
-  if not list(menu_ref.limit(1).stream()):
-    for nama, harga in [
-        ("Rendang Daging", 45000),
-        ("Ayam Gulai", 35000),
-        ("Paru Balado", 30000),
-        ("Sayur Nangka", 20000),
-        ("Ikan Gulai", 40000),
-    ]:
-      menu_ref.add({
-          "nama": nama,
-          "harga": harga,
-          "kategori": "Menu Favorit",
-          "tersedia": True,
-          "foto_url": "",
-      })
-  return True
+    existing = {d.to_dict().get("nama", "") for d in menu_ref.stream()}
+    for nama, harga, kategori in MENU_SEED:
+        if nama in existing:
+            continue
+        menu_ref.add({
+            "nama": nama,
+            "harga": harga,
+            "kategori": kategori,
+            "tersedia": True,
+            "foto_url": "",
+        })
+    return True
 
 
 seed_menu_sekali()
@@ -531,7 +585,7 @@ def render_chat_panel(
     for idx_q, q_txt in enumerate(QUICK_REPLIES):
       with qc1 if idx_q % 2 == 0 else qc2:
         if st.button(
-            f"⚡ {q_txt[:32]}...",
+            f"{q_txt[:44]}...",
             key=f"q_{tag_prefix}_{order_id}_{idx_q}",
             use_container_width=True,
         ):
@@ -563,6 +617,13 @@ ICONS = {
     "ig": '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#fff"/></svg>',
     "fb": '<svg viewBox="0 0 24 24" width="19" height="19" fill="#fff"><path d="M14 8V6.5c0-.8.2-1.2 1.3-1.2H17V2h-2.6C11.6 2 10.5 3.6 10.5 6v2H8v3.3h2.5V22H14V11.3h2.7L17 8z"/></svg>',
     "yt": '<svg viewBox="0 0 24 24" width="21" height="21" fill="#fff"><path d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2 27 27 0 0 0 2 12a27 27 0 0 0 .4 4.8 2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8A27 27 0 0 0 22 12a27 27 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>',
+    "phone": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></svg>',
+    "pin": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    "clock": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+    "chef": '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 13.5V19h12v-5.5"/><path d="M6 13.5a3.5 3.5 0 1 1 .7-6.9A4 4 0 0 1 14.5 5a3.5 3.5 0 1 1 3.8 8.5H6z"/></svg>',
+    "shield": '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>',
+    "bike": '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5L9 8h6l3.5 9.5"/><path d="M9 8l3 9.5h3"/></svg>',
+    "tag": '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 12V4h8l9 9-7 7-10-8z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/></svg>',
 }
 
 
@@ -583,9 +644,9 @@ def top_bar_html() -> str:
       )
   return (
       '<div class="topbar"><div class="topbar-info">'
-      f'<span><i class="ico">📞</i>{escape_html(TELEPON)}</span>'
-      f'<span><i class="ico">📍</i>{escape_html(ALAMAT)}</span>'
-      f'<span><i class="ico">🕒</i>{escape_html(JAM_BUKA)}</span>'
+      f'<span>{ICONS["phone"]}{escape_html(TELEPON)}</span>'
+      f'<span>{ICONS["pin"]}{escape_html(ALAMAT)}</span>'
+      f'<span>{ICONS["clock"]}{escape_html(JAM_BUKA)}</span>'
       f'</div><div class="topbar-social">{sosmed}</div></div>'
   )
 
@@ -607,13 +668,13 @@ def brand_html() -> str:
 USP_HTML = (
     '<div class="usp-strip">'
     + "".join(
-        f'<div class="usp-item"><span class="usp-ico"><i>{ico}</i></span>'
+        f'<div class="usp-item"><span class="usp-ico">{ICONS[ico]}</span>'
         f'<span class="usp-txt">{txt}</span></div>'
         for ico, txt in [
-            ("👨‍🍳", "Rasa Autentik<br>Khas Padang"),
-            ("🛡️", "Bahan Segar<br>Berkualitas"),
-            ("🛵", "Pengantaran<br>Cepat &amp; Aman"),
-            ("👍", "Harga Bersahabat"),
+            ("chef",   "Rasa Autentik<br>Khas Padang"),
+            ("shield", "Bahan Segar<br>Berkualitas"),
+            ("bike",   "Pengantaran<br>Cepat &amp; Aman"),
+            ("tag",    "Harga<br>Bersahabat"),
         ]
     )
     + "</div>"
@@ -667,7 +728,7 @@ def dish_card(m: dict, prefix: str):
         unsafe_allow_html=True,
     )
     if st.button(
-        "🛒 Pesan Sekarang",
+        "Tambah ke Keranjang",
         key=f"{prefix}_add_{m['id']}",
         type="primary",
         use_container_width=True,
@@ -722,7 +783,7 @@ with st.container(key="navbar"):
         go(page)
   with n_cart:
     if st.button(
-        f"🛒 Keranjang ({total_cart_qty})",
+        f"Keranjang ({total_cart_qty})",
         key="nav_cart",
         type="primary",
         use_container_width=True,
@@ -738,33 +799,33 @@ menus_avail = load_menus(only_available=True) if mode in ("Beranda", "Menu", "Ch
 if mode == "Beranda":
   with st.container(key="hero"):
     st.markdown(
-        '<div class="hero-kicker">Pesan Sekarang!</div>'
+        '<div class="hero-kicker">Cita Rasa Minang Sejati</div>'
         f'<div class="hero-heading">{NAMA_USAHA}</div>'
-        '<p class="hero-sub">Masakan khas Minang, dengan cita rasa autentik, lezat, dan selalu menggugah selera.</p>',
+        '<p class="hero-sub">Masakan khas Minang dengan bumbu pilihan, dimasak tradisional, dan diantar hangat ke meja Anda.</p>',
         unsafe_allow_html=True,
     )
     with st.container(key="row_hero"):
       hb1, hb2 = st.columns(2)
       with hb1:
-        if st.button("🍽️ Lihat Menu", key="hero_menu", type="primary", use_container_width=True):
+        if st.button("Lihat Menu", key="hero_menu", type="primary", use_container_width=True):
           go("Menu")
       with hb2:
-        if st.button("🛵 Pesan Sekarang", key="hero_pesan", type="secondary", use_container_width=True):
+        if st.button("Pesan Sekarang", key="hero_pesan", type="secondary", use_container_width=True):
           go("Checkout")
 
   st.markdown(USP_HTML, unsafe_allow_html=True)
   sec_head("Menu Favorit", "Nikmati hidangan terbaik pilihan kami")
 
-  favs = menus_avail[:5]
+  favs = menus_avail[:4]
   if not favs:
     st.info("Belum ada menu tersedia.")
   with st.container(key="grid_fav"):
-    cols = st.columns([1, 1, 1, 1, 1, 1.3], gap="small")
-    for idx in range(5):
+    cols = st.columns([1, 1, 1, 1, 1.35], gap="small")
+    for idx in range(4):
       with cols[idx]:
         if idx < len(favs):
           dish_card(favs[idx], "fav")
-    with cols[5]:
+    with cols[4]:
       st.markdown(WHY_HTML, unsafe_allow_html=True)
 
 # ==========================================
@@ -786,14 +847,14 @@ elif mode == "Menu":
 # CHECKOUT
 # ==========================================
 elif mode == "Checkout":
-  st.subheader("🛒 Keranjang & Kirim Pesanan")
+  st.subheader("Keranjang & Kirim Pesanan")
   menu_map = {m["id"]: m for m in menus_avail}
   st.session_state["cart"] = {
       k: v for k, v in st.session_state["cart"].items() if k in menu_map
   }
 
   if not st.session_state["cart"]:
-    st.info("Keranjang kosong. Klik **Pesan Sekarang** pada menu.")
+    st.info("Keranjang kosong. Klik **Tambah ke Keranjang** pada menu.")
   else:
     total_bayar = 0
     rincian = []
@@ -874,7 +935,7 @@ elif mode == "Checkout":
 # CHAT PESANAN
 # ==========================================
 elif mode == "Chat":
-  st.subheader("💬 Ruang Percakapan Pembeli & Kasir / Admin")
+  st.subheader("Ruang Percakapan Pembeli & Kasir / Admin")
   all_ord = load_orders()
   if not all_ord:
     st.info("Belum ada pesanan.")
@@ -927,7 +988,7 @@ elif mode == "Chat":
 # KASIR
 # ==========================================
 elif mode == "Kasir":
-  st.subheader("🧾 Login & Panel Kasir")
+  st.subheader("Login & Panel Kasir")
   expected_k_pin = get_pin("kasir_pin", "1234")
 
   if not st.session_state["kasir_logged"]:
@@ -939,7 +1000,7 @@ elif mode == "Kasir":
       else:
         st.error("PIN Kasir salah.")
   else:
-    if st.button("🔒 Keluar Kasir"):
+    if st.button("Keluar Kasir"):
       st.session_state["kasir_logged"] = False
       st.rerun()
 
@@ -1000,7 +1061,7 @@ elif mode == "Kasir":
 # ADMIN
 # ==========================================
 elif mode == "Admin":
-  st.subheader("⚙️ Login & Panel Admin")
+  st.subheader("Login & Panel Admin")
   expected_a_pin = get_pin("admin_pin", "9999")
 
   if not st.session_state["admin_logged"]:
@@ -1012,12 +1073,12 @@ elif mode == "Admin":
       else:
         st.error("PIN Admin salah.")
   else:
-    if st.button("🔒 Keluar Admin"):
+    if st.button("Keluar Admin"):
       st.session_state["admin_logged"] = False
       st.rerun()
 
     t_menu, t_chat, t_tampil = st.tabs(
-        ["🍛 Kelola & Edit Menu", "💬 Percakapan Pesanan (Admin)", "🖼️ Tampilan"]
+        ["Kelola & Edit Menu", "Percakapan Pesanan (Admin)", "Tampilan"]
     )
     FOTO_TYPES = ["jpg", "jpeg", "png", "webp"]
 
@@ -1077,7 +1138,7 @@ elif mode == "Admin":
               refresh_menus()
               st.rerun()
 
-          with st.expander("✏️ Edit Nama, Harga & Foto"):
+          with st.expander("Edit Nama, Harga & Foto"):
             en = st.text_input("Nama", value=m.get("nama", ""), key=f"en_{mid}")
             eh = st.number_input(
                 "Harga (Rp)",
@@ -1151,10 +1212,10 @@ elif mode == "Admin":
 with st.container(key="row_staf"):
   s1, s2 = st.columns(2)
   with s1:
-    if st.button("🧾 Kasir", key="staf_kasir", use_container_width=True):
+    if st.button("Kasir", key="staf_kasir", use_container_width=True):
       go("Kasir")
   with s2:
-    if st.button("⚙️ Admin", key="staf_admin", use_container_width=True):
+    if st.button("Admin", key="staf_admin", use_container_width=True):
       go("Admin")
 
 st.markdown(
