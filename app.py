@@ -401,7 +401,6 @@ CSS_BASE = """
 
 def render_css(primary_color):
     # Menghitung warna hover dan light secara otomatis dari warna utama
-    # (Simple hex manipulation, fallback to primary if fails)
     p = primary_color.lstrip('#')
     try:
         r, g, b = int(p[0:2], 16), int(p[2:4], 16), int(p[4:6], 16)
@@ -943,7 +942,8 @@ if mode == "Beranda":
     if not favs: favs = menus_avail[:5]
     
     with st.container(key="grid_fav"):
-        cols = st.columns([1, 1, 1, 1, 1.2], gap="small")
+        # INI BAGIAN YANG DIPERBAIKI: Menjadi 6 kolom (5 menu + 1 kartu kenapa memilih)
+        cols = st.columns([1, 1, 1, 1, 1, 1.4], gap="small")
         for idx in range(5):
             with cols[idx]:
                 if idx < len(favs): dish_card(favs[idx], "fav")
