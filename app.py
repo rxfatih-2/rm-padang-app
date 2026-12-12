@@ -7,7 +7,7 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 import streamlit as st
 
-# Foto bawaan (hero, logo, 5 foto menu) ada di file assets_data.py
+# Foto bawaan (hero, logo, 13 foto menu) ada di file assets_data.py
 try:
   from assets_data import FOTO, HERO, LOGO
 except Exception:
@@ -268,11 +268,12 @@ CSS_BASE = """
   overflow: hidden; box-shadow: 0 1px 2px rgba(26,15,11,.04), 0 8px 24px rgba(26,15,11,.08);
   padding: 0 0 16px 0; gap: .3rem;
 }
-[class*="st-key-card_"] [data-testid="stImage"] img {
-  width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 0; display: block;
+.dish-img-wrap { overflow: hidden; border-radius: 0; }
+.dish-img-wrap img {
+  width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block;
   transition: transform .35s ease;
 }
-[class*="st-key-card_"]:hover [data-testid="stImage"] img { transform: scale(1.04); }
+[class*="st-key-card_"]:hover .dish-img-wrap img { transform: scale(1.04); }
 [class*="st-key-card_"] .stButton, [class*="st-key-card_"] [data-testid="stButton"] { padding: 0 14px; }
 .dish-title {
   font-weight: 800; font-size: 1rem; text-align: center; color: #1a0f0b !important;
@@ -721,8 +722,10 @@ def add_to_cart(m: dict):
 
 def dish_card(m: dict, prefix: str):
   with st.container(key=f"card_{prefix}_{m['id']}"):
-    st.image(m["foto_url"], use_container_width=True)
     st.markdown(
+        f'<div class="dish-img-wrap">'
+        f'<img src="{m["foto_url"]}" alt="{escape_html(m["nama"])}">'
+        f'</div>'
         f"<div class='dish-title'>{escape_html(m['nama'])}</div>"
         f"<div class='dish-price'>{rupiah(m['harga'])}</div>",
         unsafe_allow_html=True,
