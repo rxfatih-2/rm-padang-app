@@ -400,7 +400,6 @@ CSS_BASE = """
 """
 
 def render_css(primary_color):
-    # Menghitung warna hover dan light secara otomatis dari warna utama
     p = primary_color.lstrip('#')
     try:
         r, g, b = int(p[0:2], 16), int(p[2:4], 16), int(p[4:6], 16)
@@ -418,13 +417,10 @@ def render_css(primary_color):
         + B("secondary") + f"{{background:#ffffff !important;color:{primary_color} !important;border:1px solid {primary_color} !important;border-radius:8px !important;font-weight:600 !important;min-height:2.5rem;}}"
         + B("secondary", child=" *") + f"{{color:{primary_color} !important;}}"
         + B("secondary", child=":hover") + f"{{background:{light} !important;}}"
-        # Navbar Button
         + B("primary", ".st-key-navbar") + "{border-radius:8px !important;}"
         + B("secondary", ".st-key-navbar") + "{background:transparent !important;border:none !important;box-shadow:none !important;}"
         + B("secondary", ".st-key-navbar", ":hover") + f"{{background:{light} !important;}}"
-        # Stepper
         + B("secondary", '[class*="st-key-step_"]') + "{border-radius:50% !important;min-height:2rem !important;width:2rem !important;padding:0 !important;font-size:1.2rem !important;}"
-        # Quick reply
         + B("secondary", '[class*="st-key-row_qr_"]') + "{font-size:.8rem !important;min-height:2rem !important;padding:.2rem .6rem !important;}"
         + B("secondary", '[class*="st-key-row_qb_"]') + "{font-size:.8rem !important;min-height:2rem !important;padding:.2rem .6rem !important;}"
     )
@@ -680,7 +676,6 @@ def render_chat_panel(order_id: str, viewer_role: str, viewer_label: str, tag_pr
         unsafe_allow_html=True,
     )
 
-    # Quick Reply & Status Kasir/Admin
     if viewer_role in ["Kasir", "Admin"]:
         with st.container(key=f"row_qr_{tag_prefix}_{order_id}"):
             qc1, qc2 = st.columns(2)
@@ -708,7 +703,6 @@ def render_chat_panel(order_id: str, viewer_role: str, viewer_label: str, tag_pr
                     append_chat(order_id, viewer_role, viewer_label, "❌ Pesanan dibatalkan.")
                     st.rerun(scope="fragment")
 
-    # Quick Reply Pembeli
     if viewer_role == "Pembeli":
         with st.container(key=f"row_qb_{tag_prefix}_{order_id}"):
             qc1, qc2 = st.columns(2)
@@ -718,7 +712,6 @@ def render_chat_panel(order_id: str, viewer_role: str, viewer_label: str, tag_pr
                         append_chat(order_id, "Pembeli", viewer_label, q_txt)
                         st.rerun(scope="fragment")
 
-    # Input Teks
     with st.container(key=f"rowc_{tag_prefix}_{order_id}"):
         with st.form(key=f"fchat_{tag_prefix}_{order_id}", clear_on_submit=True):
             c_t, c_b = st.columns([4, 1])
@@ -837,9 +830,12 @@ def go(page: str):
 def flash(msg: str):
     st.session_state["flash"] = msg
 
-def add_to_cart(m: dict):
+# 🔽 FUNGSI INI DIPERBARUI (Ada parameter pindah_ke_keranjang)
+def add_to_cart(m: dict, pindah_ke_keranjang: bool = False):
     st.session_state["cart"][m["id"]] = st.session_state["cart"].get(m["id"], 0) + 1
-    flash(f"{m['nama']} ditambahkan!")
+    flash(f"{m['nama']} ditambahkan ke keranjang!")
+    if pindah_ke_keranjang:
+        st.session_state["page_mode"] = "Checkout"
     st.rerun()
 
 def ubah_qty(mid: str, delta: int):
@@ -856,13 +852,12 @@ def dish_card(m: dict, prefix: str, is_upsell: bool = False):
             f"<div class='dish-price'>{rupiah(m['harga'])}</div>",
             unsafe_allow_html=True,
         )
-        # Tombol lebih kecil jika di area upsell
         if is_upsell:
             if st.button("+ Tambah", key=f"{prefix}_add_{m['id']}", type="secondary", use_container_width=True):
-                add_to_cart(m)
+                add_to_cart(m, pindah_ke_keranjang=False) # Di upsell, jangan pindah halaman
         else:
             if st.button("Pesan Sekarang", key=f"{prefix}_add_{m['id']}", type="primary", use_container_width=True):
-                add_to_cart(m)
+                add_to_cart(m, pindah_ke_keranjang=True) # Di menu utama, langsung ke keranjang
 
 def login_panel(judul: str, pin_benar: str, state_key: str, tombol: str):
     if st.session_state[state_key]: return True
@@ -927,7 +922,6 @@ if mode == "Beranda":
             '</div>',
             unsafe_allow_html=True,
         )
-        # Tombol Hero terpisah agar responsif
         hc1, hc2, _ = st.columns([1, 1, 2])
         with hc1: 
             if st.button("🍽️ Lihat Menu", key="hero_menu", type="primary", use_container_width=True): go("Menu")
@@ -937,12 +931,10 @@ if mode == "Beranda":
     st.markdown(USP_HTML, unsafe_allow_html=True)
     sec_head("Menu Favorit", "Hidangan terbaik pilihan pelanggan kami")
 
-    # Filter hanya yang is_favorit == True. Jika belum ada yang diset, ambil 5 menu pertama.
     favs = [m for m in menus_avail if m.get("is_favorit")]
     if not favs: favs = menus_avail[:5]
     
     with st.container(key="grid_fav"):
-        # INI BAGIAN YANG DIPERBAIKI: Menjadi 6 kolom (5 menu + 1 kartu kenapa memilih)
         cols = st.columns([1, 1, 1, 1, 1, 1.4], gap="small")
         for idx in range(5):
             with cols[idx]:
@@ -1020,7 +1012,6 @@ elif mode == "Checkout":
                                 st.markdown(f"<div class='qty'>{qty}</div>", unsafe_allow_html=True)
                                 if st.button("+", key=f"inc_{mid}"): ubah_qty(mid, 1)
 
-            # UPSELL / REKOMENDASI TAMBAHAN
             st.markdown("<div style='margin-top:24px; font-weight:700; font-size:1.1rem;'>Tambah Menu Lain?</div>", unsafe_allow_html=True)
             upsell_items = [m for m in menus_avail if m["id"] not in st.session_state["cart"]][:3]
             if upsell_items:
@@ -1040,7 +1031,6 @@ elif mode == "Checkout":
                 alamat_meja = st.text_input("Alamat / No. Meja", placeholder="Contoh: Meja 04", key="co_alamat")
                 penyajian = st.radio("Penyajian", ["Bungkus", "Piring"], horizontal=True, key="co_saji")
                 
-                # Metode Bayar
                 st.markdown("<div style='margin-top:12px; font-weight:700; font-size:.9rem;'>Metode Pembayaran</div>", unsafe_allow_html=True)
                 metode = st.radio("Pilih", ["Cash (di Kasir)", "QRIS"], horizontal=True, label_visibility="collapsed", key="co_metode")
                 if metode == "QRIS":
@@ -1227,13 +1217,42 @@ elif mode == "Admin":
                     with mc1: st.image(m["foto_url"], width=100)
                     with mc2:
                         st.markdown(f"**{m['nama']}** - {rupiah(m['harga'])}")
-                        st.caption(f"{m.get('kategori')} | {'⭐ Favorit' if m.get('is_favorit') else 'Biasa'}")
+                        st.caption(f"{m.get('kategori')} | {'⭐ Favorit' if m.get('is_favorit') else 'Biasa'} | {'Tersedia' if m.get('tersedia') else 'Habis'}")
                     with mc3:
-                        if st.button("⭐ Toggle Favorit", key=f"fav_{mid}"):
-                            menu_ref.document(mid).update({"is_favorit": not m.get("is_favorit", False)})
+                        av = m.get("tersedia", True)
+                        if st.button("Set Habis" if av else "Aktifkan", key=f"av_{mid}", use_container_width=True):
+                            menu_ref.document(mid).update({"tersedia": not av})
                             refresh_menus(); st.rerun()
-                        if st.button("Hapus", key=f"dl_{mid}"):
+                        if st.button("Hapus", key=f"dl_{mid}", use_container_width=True):
                             menu_ref.document(mid).delete(); refresh_menus(); st.rerun()
+
+                    with st.expander("✏️ Edit Menu"):
+                        with st.form(key=f"edit_form_{mid}"):
+                            en = st.text_input("Nama Menu", value=m.get("nama", ""))
+                            eh = st.number_input("Harga (Rp)", min_value=1000, step=1000, value=int(m.get("harga", 20000)))
+                            
+                            kat_opts = ["Lauk Satuan", "Paket Nasi", "Minuman"]
+                            current_kat = m.get("kategori", "Lauk Satuan")
+                            kat_idx = kat_opts.index(current_kat) if current_kat in kat_opts else 0
+                            ekat = st.selectbox("Kategori", kat_opts, index=kat_idx)
+                            
+                            efav = st.checkbox("Jadikan Favorit", value=m.get("is_favorit", False))
+                            
+                            raw = m.get("foto_raw", "")
+                            eu = st.file_uploader("Ganti Foto (Upload)", type=FOTO_TYPES, key=f"eu_{mid}")
+                            ef = st.text_input("Atau URL Foto (https://...)", value="" if raw.startswith("data:") else raw, key=f"ef_{mid}")
+                            
+                            if st.form_submit_button("Simpan Perubahan", type="primary"):
+                                upd = {"nama": en.strip(), "harga": int(eh), "kategori": ekat, "is_favorit": efav}
+                                if eu:
+                                    upd["foto_url"] = foto_ke_data_uri(eu)
+                                elif ef.strip():
+                                    upd["foto_url"] = ef.strip()
+                                elif not raw.startswith("data:") and not ef.strip():
+                                    upd["foto_url"] = ""
+                                
+                                menu_ref.document(mid).update(upd)
+                                refresh_menus(); flash("Menu berhasil diupdate!"); st.rerun()
 
         with t_chat:
             ords = load_orders()[:30]
