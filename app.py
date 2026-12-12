@@ -18,8 +18,8 @@ except Exception:
 # ==========================================
 NAMA_USAHA = "Rumah Masak Padang"
 TAGLINE = "Lezatnya Masakan Minang di Rumah Anda"
-TELEPON = "0882 2662 1362"
-WA_NUMBER = "6288226621362"  # format internasional tanpa + atau 0 di depan
+TELEPON = "0812 3456 7890"
+WA_NUMBER = "6281234567890"  # format internasional tanpa + atau 0 di depan
 ALAMAT = "Jl. Melati No. 123, Padang"
 JAM_BUKA = "Buka Setiap Hari 08.00 – 21.00 WIB"
 INSTAGRAM_URL = ""  # isi link untuk memunculkan ikonnya
@@ -1222,60 +1222,3 @@ st.markdown(
     f'<div class="foot">© {datetime.now().year} {NAMA_USAHA} · {escape_html(ALAMAT)}</div>',
     unsafe_allow_html=True,
 )
-import streamlit as st
-import firebase_admin
-from firebase_admin import credentials, firestore
-from streamlit_autorefresh import st_autorefresh
-
-# 1. Inisialisasi Firebase
-@st.cache_resource
-def init_firebase():
-    conf = dict(st.secrets["firebase"])
-    # Trik buat ngerapihin format enter (\n) di private key
-    conf["private_key"] = conf["private_key"].replace("\\n", "\n")
-    
-    if not firebase_admin._apps:
-        cred = credentials.Certificate(conf)
-        firebase_admin.initialize_app(cred)
-    return firestore.client()
-
-db = init_firebase()
-
-# 2. State buat nyimpen chat
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "chat_id" not in st.session_state:
-    st.session_state.chat_id = "room_utama"
-
-# 3. Fungsi ambil pesan dari Firestore
-def ambil_chat():
-    chat_ref = db.collection("chats").document(st.session_state.chat_id).collection("messages").order_by("waktu")
-    docs = chat_ref.stream()
-    return [doc.to_dict() for doc in docs]
-
-# 4. Tampilan UI
-st.title("💬 Chat Kasir & Pembeli")
-
-# Tampilkan pesan
-for msg in st.session_state.messages:
-    with st.chat_message(msg.get("pengirim", "user")):
-        st.write(msg.get("teks", ""))
-
-# Input ketik pesan
-if pesan_baru := st.chat_input("Ketik pesan di sini..."):
-    db.collection("chats").document(st.session_state.chat_id).collection("messages").add({
-        "teks": pesan_baru,
-        "pengirim": "user", 
-        "waktu": firestore.SERVER_TIMESTAMP
-    })
-    st.session_state.messages = ambil_chat()
-    st.rerun()
-
-# 5. Auto Refresh tiap 3 detik
-st_autorefresh(interval=3000, key="chat_refresh")
-
-# Cek pesan baru
-chat_terbaru = ambil_chat()
-if len(chat_terbaru) != len(st.session_state.messages):
-    st.session_state.messages = chat_terbaru
-    st.rerun()
