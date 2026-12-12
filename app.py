@@ -1,627 +1,1224 @@
+from datetime import datetime
+import io
 import base64
-import html
-import json
-import random
-import re
-import string
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
+import urllib.parse
 
+import firebase_admin
+from firebase_admin import credentials, firestore
 import streamlit as st
 
-# =====================================================================
-#  KONFIGURASI  (edit bagian ini untuk ubah nama, harga, ongkir, dll)
-# =====================================================================
-RESTO = {
-    "name": "Rumah Masak Padang",
-    "tagline": "Masakan Minang asli, kaya rempah, dimasak dengan sepenuh hati",
-    "address": "",          # contoh: "Jl. Merdeka No. 10, Bandung"
-    "wa": "",               # nomor WhatsApp format 628xxxxxxxxxx (kosong = tombol WA disembunyikan)
-    "hours": "",            # contoh: "Buka setiap hari 08.00 - 21.00"
-}
-DELIVERY_FEE = 8000         # ongkir tetap untuk pesanan "Diantar"
-SERVICE_FEE = 1000          # biaya layanan per pesanan (isi 0 kalau tidak dipakai)
-PAYMENTS = ["Tunai (bayar di tempat)", "QRIS", "Transfer Bank"]
-PAYMENT_NOTE = {            # keterangan yang tampil setelah pesanan dibuat
-    "Tunai (bayar di tempat)": "Bayar tunai saat pesanan diterima / di kasir.",
-    "QRIS": "Pembayaran QRIS dikonfirmasi oleh kasir saat pesanan siap.",
-    "Transfer Bank": "Detail rekening akan diinformasikan oleh kasir.",
-}
+# Foto bawaan (hero, logo, 5 foto menu) ada di file assets_data.py
+try:
+  from assets_data import FOTO, HERO, LOGO
+except Exception:
+  FOTO, HERO, LOGO = {}, "", ""
 
-# harga & deskripsi bisa kamu ubah bebas
-MENU = [
-    dict(id="nasi_rendang", cat="Paket Nasi", name="Nasi Rendang", price=32000, img="rendang_nasi",
-         tag="Favorit", desc="Nasi putih, rendang daging sapi berbumbu pekat, sambal merah dan lalapan."),
-    dict(id="nasi_ayam_bakar", cat="Paket Nasi", name="Nasi Ayam Bakar", price=28000, img="ayam_bakar_nasi",
-         tag="", desc="Nasi putih, ayam bakar bumbu Padang, sambal merah dan lalapan."),
-    dict(id="nasi_gulai_tunjang", cat="Paket Nasi", name="Nasi Gulai Tunjang", price=30000, img="gulai_tunjang_nasi",
-         tag="", desc="Nasi putih, gulai tunjang berkuah santan kuning, sambal dan lalapan."),
-    dict(id="nasi_telur_dadar", cat="Paket Nasi", name="Nasi Telur Dadar", price=20000, img="telur_dadar_nasi",
-         tag="", desc="Nasi putih, telur dadar Padang tebal, sambal merah dan lalapan."),
-    dict(id="rendang", cat="Lauk", name="Rendang Daging", price=25000, img="rendang",
-         tag="Favorit", desc="Daging sapi dimasak pelan bersama santan dan rempah sampai bumbunya meresap."),
-    dict(id="dendeng_balado", cat="Lauk", name="Dendeng Balado", price=28000, img="dendeng_balado",
-         tag="Pedas", desc="Dendeng sapi tipis garing, disiram sambal balado cabai merah."),
-    dict(id="ayam_bakar", cat="Lauk", name="Ayam Bakar Padang", price=22000, img="ayam_bakar",
-         tag="", desc="Ayam bakar berbumbu rempah dengan aroma arang, disajikan dengan sambal."),
-    dict(id="gulai_tunjang", cat="Lauk", name="Gulai Tunjang", price=24000, img="gulai_tunjang",
-         tag="", desc="Kikil sapi empuk dalam kuah gulai santan yang kental."),
-    dict(id="telur_balado", cat="Lauk", name="Telur Balado", price=8000, img="telur_balado",
-         tag="Pedas", desc="Telur goreng dibalur sambal balado pedas gurih."),
-    dict(id="telur_dadar", cat="Lauk", name="Telur Dadar Padang", price=10000, img="telur_dadar",
-         tag="", desc="Telur dadar tebal, pinggirnya renyah, berisi cabai dan daun bawang."),
-    dict(id="teh_talua", cat="Minuman", name="Teh Talua", price=15000, img="teh_talua",
-         tag="Khas Minang", desc="Teh telur khas Minang: kocokan kuning telur, gula dan teh hangat."),
-    dict(id="teh_panas", cat="Minuman", name="Teh Panas", price=5000, img="teh_panas",
-         tag="", desc="Teh hitam hangat, bisa manis atau tawar."),
-    dict(id="es_teh", cat="Minuman", name="Es Teh Manis", price=6000, img="es_teh",
-         tag="", desc="Teh manis dingin dengan es batu, segar untuk teman pedas."),
-]
-CATS = ["Semua", "Paket Nasi", "Lauk", "Minuman"]
-BY_ID = {m["id"]: m for m in MENU}
+# ==========================================
+# DATA USAHA (ubah di sini)
+# ==========================================
+NAMA_USAHA = "Rumah Masak Padang"
+TAGLINE = "Lezatnya Masakan Minang di Rumah Anda"
+TELEPON = "0812 3456 7890"
+WA_NUMBER = "6281234567890"  # format internasional tanpa + atau 0 di depan
+ALAMAT = "Jl. Melati No. 123, Padang"
+JAM_BUKA = "Buka Setiap Hari 08.00 – 21.00 WIB"
+INSTAGRAM_URL = ""  # isi link untuk memunculkan ikonnya
+FACEBOOK_URL = ""
+YOUTUBE_URL = ""
 
-ORDER_TYPES = {
-    "Makan di tempat": "dine",
-    "Ambil sendiri": "take",
-    "Diantar": "deliv",
-}
-STEPS = ["Diterima", "Dimasak", "Siap", "Selesai"]
-STEP_ICON = {"Diterima": "📝", "Dimasak": "🍳", "Siap": "🛎️", "Selesai": "✅"}
-WIB = timezone(timedelta(hours=7))
-ASSETS = Path(__file__).parent / "assets"
-
-st.set_page_config(page_title=RESTO["name"], page_icon="🍛", layout="centered",
-                   initial_sidebar_state="collapsed")
-
-# =====================================================================
-#  STYLE
-# =====================================================================
-CSS = """
-<style>
-:root{--red:#B3261E;--red2:#8E1B15;--gold:#F4B400;--bg:#FFF7EE;--ink:#2B1B16;--mut:#7A6A62;--line:#F0E3D6}
-.stApp{background:var(--bg);color:var(--ink)}
-#MainMenu,footer,[data-testid="stToolbar"],[data-testid="stDecoration"],[data-testid="stStatusWidget"]{display:none!important}
-header[data-testid="stHeader"]{background:transparent;height:0}
-.block-container{max-width:680px;padding:1rem 1rem 8rem 1rem}
-h1,h2,h3{color:var(--ink)}
-.hero{border-radius:20px;background-size:cover;background-position:center;min-height:190px;display:flex;align-items:flex-end;overflow:hidden;box-shadow:0 8px 24px rgba(120,30,20,.18)}
-.hero-in{padding:18px 18px 16px;color:#fff;width:100%}
-.hero-name{font-size:1.65rem;font-weight:800;line-height:1.1;letter-spacing:.2px}
-.hero-tag{font-size:.9rem;opacity:.92;margin-top:4px}
-.hero-meta{font-size:.78rem;opacity:.9;margin-top:8px}
-.usp{display:flex;gap:8px;margin:12px 0 4px}
-.usp div{flex:1;background:#fff;border-radius:14px;padding:10px 6px;text-align:center;font-size:.74rem;font-weight:600;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.05)}
-.usp b{display:block;font-size:1.15rem;margin-bottom:2px}
-.sec{font-size:1.1rem;font-weight:800;margin:14px 0 6px}
-.ptitle{font-size:1.35rem;font-weight:800;margin:6px 0 10px}
-.card-row{display:flex;gap:12px;align-items:stretch}
-.thumb{width:96px;height:96px;border-radius:14px;object-fit:cover;flex:0 0 96px;background:#eee}
-.info{flex:1;min-width:0}
-.nm{font-weight:800;font-size:1rem;line-height:1.2}
-.ds{font-size:.78rem;color:var(--mut);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pr{font-weight:800;color:var(--red);margin-top:5px}
-.tag{display:inline-block;font-size:.62rem;font-weight:800;color:#7a4a00;background:#FFE9A8;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
-[class*="st-key-menu_"],[class*="st-key-line_"],[class*="st-key-box_"]{background:#fff;border-radius:16px;padding:12px 12px 10px;box-shadow:0 2px 10px rgba(80,30,10,.07);gap:.35rem!important;margin-bottom:.35rem}
-[class*="st-key-act_"] [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;gap:.35rem!important;align-items:center}
-[class*="st-key-act_"] [data-testid="stColumn"]{min-width:0!important;flex:0 0 auto!important;width:auto!important}
-[class*="st-key-act_"] [data-testid="stColumn"]:first-child{flex:1 1 0!important}
-[class*="st-key-act_"] [data-testid="stBaseButton-secondary"]{border:1.5px solid var(--red);color:var(--red);background:#fff;border-radius:999px;font-weight:800;min-height:2.1rem;padding:.05rem .9rem}
-[class*="st-key-act_"] [data-testid="stBaseButton-secondary"]:hover{background:#FDECEA}
-.qty{min-width:1.9rem;text-align:center;font-weight:800;font-size:1rem}
-[data-testid="stBaseButton-primary"],button[kind="primary"]{background:var(--red);border:none;color:#fff;border-radius:14px;font-weight:800;min-height:3rem}
-[data-testid="stBaseButton-primary"]:hover{background:var(--red2);color:#fff}
-[data-testid="stBaseButton-secondary"]{border-radius:12px}
-.st-key-cartbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(680px,100vw);z-index:1000;padding:14px 1rem 16px;background:linear-gradient(rgba(255,247,238,0),var(--bg) 38%)}
-.st-key-cartbar button{width:100%;box-shadow:0 8px 20px rgba(179,38,30,.35);font-size:1rem}
-.st-key-navrow [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;gap:.5rem!important}
-.st-key-navrow [data-testid="stColumn"]{min-width:0!important;flex:1 1 0!important}
-.sum{display:flex;justify-content:space-between;font-size:.92rem;padding:3px 0}
-.sum.tot{font-weight:800;font-size:1.05rem;border-top:1px dashed #E5D3C2;margin-top:6px;padding-top:8px}
-.muted{color:var(--mut);font-size:.82rem}
-.okbox{text-align:center;padding:10px 0 2px}
-.okbox .big{font-size:3rem}
-.oid{display:inline-block;background:#fff;border:1.5px dashed var(--red);color:var(--red);font-weight:800;letter-spacing:1px;border-radius:12px;padding:6px 14px;margin-top:6px}
-.track{display:flex;justify-content:space-between;margin:12px 0 4px;position:relative}
-.track:before{content:"";position:absolute;top:19px;left:12%;right:12%;height:3px;background:#EADBCB;z-index:0}
-.stp{flex:1;text-align:center;position:relative;z-index:1;font-size:.72rem;color:var(--mut);font-weight:600}
-.stp .c{width:38px;height:38px;border-radius:50%;background:#EFE3D5;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-size:1.1rem}
-.stp.done .c{background:var(--red)}
-.stp.done{color:var(--ink)}
-.stp.now .c{box-shadow:0 0 0 5px rgba(179,38,30,.18)}
-.cancel{background:#FDECEA;color:var(--red2);border-radius:12px;padding:10px 12px;font-weight:700;text-align:center}
-.pill{display:inline-block;background:#FFF0D2;color:#7a4a00;border-radius:999px;padding:2px 10px;font-size:.74rem;font-weight:700}
-</style>
-"""
-st.markdown(CSS, unsafe_allow_html=True)
+st.set_page_config(
+    page_title=NAMA_USAHA,
+    page_icon="🍛",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
 
-def H(s: str):
-    """Render HTML tanpa baris kosong / indentasi (supaya tidak dianggap code block oleh markdown)."""
-    st.markdown(re.sub(r"\s*\n\s*", " ", s.strip()), unsafe_allow_html=True)
+# ==========================================
+# HELPER
+# ==========================================
+def escape_html(text) -> str:
+  return (
+      str(text)
+      .replace("&", "&amp;")
+      .replace("<", "&lt;")
+      .replace(">", "&gt;")
+      .replace('"', "&quot;")
+  )
 
 
-def rp(n) -> str:
+def rupiah(n) -> str:
+  try:
     return "Rp " + f"{int(n):,}".replace(",", ".")
+  except (TypeError, ValueError):
+    return "Rp 0"
 
 
-def esc(s) -> str:
-    return html.escape(str(s or ""))
+def make_fallback_svg(nama: str, kategori: str) -> str:
+  safe_n = escape_html(nama[:24])
+  safe_k = escape_html(kategori[:20])
+  svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+    <rect width="600" height="400" fill="#f3e4d0"/>
+    <circle cx="300" cy="150" r="82" fill="#a01812" opacity="0.14"/>
+    <text x="300" y="164" text-anchor="middle" fill="#a01812" font-family="Georgia, serif" font-size="52" font-weight="bold">RM</text>
+    <text x="300" y="262" text-anchor="middle" fill="#24130d" font-family="Georgia, serif" font-size="28" font-weight="bold">{safe_n}</text>
+    <text x="300" y="298" text-anchor="middle" fill="#7a5a48" font-family="Arial, sans-serif" font-size="18">{safe_k}</text>
+  </svg>"""
+  return f"data:image/svg+xml;utf8,{urllib.parse.quote(svg)}"
 
 
-@st.cache_data(show_spinner=False)
-def img_uri(name: str, thumb: bool = False) -> str:
-    p = ASSETS / f"{'thumb_' if thumb else ''}{name}.jpg"
-    if p.exists():
-        return "data:image/jpeg;base64," + base64.b64encode(p.read_bytes()).decode()
-    svg = ("<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' "
-           "fill='#F3E3D3'/><text x='50%' y='56%' font-size='80' text-anchor='middle'>🍛</text></svg>")
-    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+# Urutan penting: aturan yang lebih spesifik ditaruh di atas.
+ATURAN_FOTO = [
+    (("nasi", "rendang"), "nasi_rendang"),
+    (("nasi", "tunjang"), "nasi_tunjang"),
+    (("nasi", "ayam"), "nasi_ayam"),
+    (("nasi", "telur"), "nasi_dadar"),
+    (("nasi", "telor"), "nasi_dadar"),
+    (("nasi", "dadar"), "nasi_dadar"),
+    (("rendang",), "rendang"),
+    (("dendeng",), "dendeng"),
+    (("tunjang",), "tunjang"),
+    (("talua",), "teh_talua"),
+    (("es", "teh"), "es_teh"),
+    (("teh",), "teh_hangat"),
+    (("balado", "telur"), "telur_balado"),
+    (("balado", "telor"), "telur_balado"),
+    (("dadar",), "telur_dadar"),
+    (("telur",), "telur_dadar"),
+    (("telor",), "telur_dadar"),
+    (("ayam", "gulai"), "ayam_gulai"),
+    (("ayam",), "ayam_bakar"),
+    (("paru",), "paru"),
+    (("nangka",), "nangka"),
+    (("ikan",), "ikan"),
+]
 
 
-def now_wib() -> datetime:
-    return datetime.now(WIB)
+def foto_bawaan(nama: str) -> str:
+  n = (nama or "").lower()
+  kata_nama = set(n.replace("+", " ").split())
+  for kata_wajib, kunci in ATURAN_FOTO:
+    if kunci in FOTO and all(k in kata_nama or (len(k) > 3 and k in n) for k in kata_wajib):
+      return FOTO[kunci]
+  return ""
 
 
-BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+def resolve_photo(data: dict) -> str:
+  url = (data.get("foto_url") or "").strip()
+  if url.startswith(("http://", "https://", "data:image/")) and "unsplash.com" not in url:
+    return url
+  bawaan = foto_bawaan(data.get("nama", ""))
+  if bawaan:
+    return bawaan
+  return make_fallback_svg(
+      data.get("nama", "Menu Padang"), data.get("kategori", "Menu Favorit")
+  )
 
 
-def fmt_time(epoch: float) -> str:
-    d = datetime.fromtimestamp(epoch, WIB)
-    return f"{d.day} {BULAN[d.month - 1]} {d.year}, {d:%H.%M} WIB"
+def foto_ke_data_uri(file, ukuran=(600, 400), mutu=82) -> str:
+  """Kecilkan & crop foto upload, lalu ubah jadi data URI (disimpan di Firestore)."""
+  try:
+    from PIL import Image, ImageOps
+
+    img = ImageOps.exif_transpose(Image.open(file)).convert("RGB")
+    img = ImageOps.fit(img, ukuran, Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=mutu, optimize=True)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+  except Exception:
+    st.error("Foto tidak bisa dibaca. Coba file JPG/PNG lain.")
+    return ""
 
 
-# =====================================================================
-#  PENYIMPANAN PESANAN  (Firestore kalau tersedia, kalau tidak: memori server)
-# =====================================================================
+# ==========================================
+# CSS
+# ==========================================
+def B(kind: str, scope: str = "", child: str = "") -> str:
+  """Selector tombol Streamlit (kompatibel beberapa versi)."""
+  s = f"{scope} " if scope else ""
+  return (
+      f'.stApp {s}button[kind^="{kind}"]{child},'
+      f'.stApp {s}button[data-testid^="stBaseButton-{kind}"]{child}'
+  )
+
+
+CSS_BASE = """
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+#MainMenu, footer, header[data-testid="stHeader"], [data-testid="stToolbar"],
+[data-testid="stDecoration"], [data-testid="stStatusWidget"] { display: none !important; }
+
+.stApp {
+  background: #fbf6ef !important;
+  color: #1a0f0b !important;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+.block-container { max-width: 1240px !important; padding: 0 1.5rem 3rem !important; }
+.stApp h1, .stApp h2, .stApp h3 { color: #1a0f0b !important; letter-spacing: -0.01em; }
+.stApp label p, .stApp [data-testid="stWidgetLabel"] p { color: #3a2418 !important; font-weight: 600; }
+.stApp input, .stApp textarea { color: #1a0f0b !important; background: #fff !important; border-radius: 10px !important; }
+.stApp [data-baseweb="select"] > div, .stApp [data-baseweb="input"] > div {
+  background: #fff !important; color: #1a0f0b !important; border-radius: 10px !important;
+}
+.stApp [data-testid="stHorizontalBlock"] { gap: .8rem; }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  background: #1a0f0b;
+  border-radius: 0 0 14px 14px;
+  padding: 11px 26px;
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 8px 28px; font-size: .82rem; font-weight: 500;
+  letter-spacing: .01em;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.topbar, .topbar * { color: rgba(255,255,255,.92) !important; }
+.topbar-info { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+.topbar-info span { display: inline-flex; align-items: center; gap: 8px; }
+.topbar-info svg { opacity: .75; flex: none; }
+.topbar-social { display: flex; gap: 14px; align-items: center; }
+.topbar-social a { display: flex; text-decoration: none; opacity: .9; transition: opacity .2s; }
+.topbar-social a:hover { opacity: 1; }
+
+/* ---------- Navbar ---------- */
+.st-key-navbar { padding: 14px 2px 8px; }
+.st-key-navbar [data-testid="stHorizontalBlock"] { align-items: center; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand-logo { height: 64px; width: auto; mix-blend-mode: multiply; }
+.brand-emoji { font-size: 2.4rem; }
+.brand-name {
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 800;
+  font-size: 1.5rem; line-height: 1.05; color: #9e1914 !important;
+  letter-spacing: -0.02em;
+}
+.brand-tag { font-size: .72rem; font-weight: 600; color: #6b5345 !important; margin-top: 6px; letter-spacing: .04em; text-transform: uppercase; }
+
+/* ---------- Hero ---------- */
+.st-key-hero {
+  background:
+    linear-gradient(100deg, #140503 0%, #1f0805 38%, rgba(31,8,5,.55) 68%, rgba(31,8,5,.02) 100%),
+    url("__HERO__") right center / cover no-repeat, #140503;
+  border-radius: 20px;
+  padding: 56px 52px 48px;
+  min-height: 420px;
+  box-shadow: 0 -6px 0 #9e1914 inset, 0 24px 64px rgba(20,5,3,.28);
+  display: flex; flex-direction: column; justify-content: center;
+}
+.hero-kicker {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: .76rem; font-weight: 800; letter-spacing: .24em;
+  text-transform: uppercase; color: #e5b53a !important;
+  margin-bottom: 16px;
+}
+.hero-heading {
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 900;
+  font-size: clamp(2.4rem, 5.4vw, 4rem); line-height: 1.04;
+  color: #fff !important; margin: 0 0 16px; max-width: 640px;
+  letter-spacing: -0.02em;
+}
+.hero-sub {
+  font-size: 1.08rem; line-height: 1.6; color: rgba(255,255,255,.86) !important;
+  max-width: 500px; margin: 0 0 28px;
+}
+.st-key-row_hero { max-width: 460px; }
+
+/* ---------- USP ---------- */
+.usp-strip {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  margin: 26px 0 8px; background: #fff;
+  border: 1px solid #ece0cf; border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(26,15,11,.04), 0 6px 20px rgba(26,15,11,.06);
+  overflow: hidden;
+}
+.usp-item {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  padding: 20px 16px; border-right: 1px solid #f2e9db;
+}
+.usp-item:last-child { border-right: none; }
+.usp-ico {
+  width: 46px; height: 46px; border-radius: 12px; background: #fdf0e0;
+  flex: none; display: flex; align-items: center; justify-content: center;
+}
+.usp-ico svg { width: 24px; height: 24px; stroke: #9e1914; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.usp-txt { font-weight: 700; font-size: .9rem; line-height: 1.3; color: #1a0f0b !important; }
+
+/* ---------- Judul seksi ---------- */
+.sec-head {
+  display: flex; align-items: center; justify-content: center; gap: 20px;
+  margin: 38px 0 4px;
+}
+.sec-head span {
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 800;
+  font-size: 2.1rem; color: #9e1914 !important; white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.sec-head::before, .sec-head::after {
+  content: ""; height: 2px; width: min(16vw, 140px);
+}
+.sec-head::before { background: linear-gradient(90deg, transparent, #9e1914); opacity: .7; }
+.sec-head::after  { background: linear-gradient(90deg, #9e1914, transparent); opacity: .7; }
+.sec-desc {
+  text-align: center; color: #6b5345 !important; font-size: 1rem;
+  margin: 0 auto 24px; max-width: 540px; line-height: 1.55;
+}
+
+/* ---------- Kartu menu ---------- */
+[class*="st-key-card_"] {
+  background: #fff; border: 1px solid #ece0cf; border-radius: 16px;
+  overflow: hidden; box-shadow: 0 1px 2px rgba(26,15,11,.04), 0 8px 24px rgba(26,15,11,.08);
+  padding: 0 0 16px 0; gap: .3rem;
+}
+[class*="st-key-card_"] [data-testid="stImage"] img {
+  width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 0; display: block;
+  transition: transform .35s ease;
+}
+[class*="st-key-card_"]:hover [data-testid="stImage"] img { transform: scale(1.04); }
+[class*="st-key-card_"] .stButton, [class*="st-key-card_"] [data-testid="stButton"] { padding: 0 14px; }
+.dish-title {
+  font-weight: 800; font-size: 1rem; text-align: center; color: #1a0f0b !important;
+  padding: 12px 12px 0; line-height: 1.3; letter-spacing: -0.01em;
+}
+.dish-price {
+  font-weight: 800; font-size: 1rem; text-align: center;
+  color: #9e1914 !important; margin-bottom: 8px;
+}
+
+/* ---------- Kartu "Kenapa Memilih" ---------- */
+.why-card {
+  background: #fffaf4; border: 1px solid #ecd9c0; border-radius: 16px;
+  padding: 20px 18px; box-shadow: 0 1px 2px rgba(26,15,11,.04), 0 8px 24px rgba(26,15,11,.08);
+  height: 100%;
+}
+.why-heading {
+  font-family: 'Playfair Display', Georgia, serif; color: #9e1914 !important;
+  font-size: 1.28rem; line-height: 1.25; text-align: center; margin-bottom: 14px;
+  font-weight: 800;
+}
+.why-row { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; line-height: 1.35; padding: 8px 0; color: #1a0f0b !important; }
+.chk {
+  flex: none; width: 18px; height: 18px; border-radius: 50%; background: #9e1914;
+  color: #fff !important; font-size: .62rem; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+}
+.why-tag {
+  margin: 16px -4px 0; background: #9e1914; color: #fff !important;
+  font-family: 'Playfair Display', serif; font-weight: 800; font-size: 1rem;
+  text-align: center; padding: 12px 12px; letter-spacing: .04em;
+  border-radius: 10px;
+}
+
+/* ---------- Footer ---------- */
+.st-key-row_staf { max-width: 340px; margin: 28px auto 0; }
+.foot { text-align: center; font-size: .78rem; color: #8a7060 !important; margin-top: 14px; letter-spacing: .02em; }
+
+/* ---------- Chat ---------- */
+.chat-wrap { background: #fff !important; border: 1px solid #e3d3bc; border-radius: 14px; padding: 14px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(26,15,11,.04); }
+.c-row-r { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.c-row-l { display: flex; justify-content: flex-start; margin-bottom: 10px; }
+.c-bub-r { max-width: 82%; background: #9e1914 !important; border-radius: 16px 16px 4px 16px; padding: 9px 14px; }
+.c-bub-r, .c-bub-r * { color: #fff !important; }
+.c-bub-l { max-width: 82%; background: #f3eadc !important; border: 1px solid #decbb2; border-radius: 16px 16px 16px 4px; padding: 9px 14px; }
+.c-bub-l, .c-bub-l * { color: #1a0f0b !important; }
+.c-meta { font-size: .72rem; font-weight: 800; margin-bottom: 3px; letter-spacing: .02em; }
+.c-time { font-size: .68rem; text-align: right; opacity: .65; margin-top: 4px; }
+
+/* ---------- HP ---------- */
+[class*="st-key-row_"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; }
+[class*="st-key-row_"] [data-testid="stColumn"], [class*="st-key-row_"] [data-testid="column"] {
+  min-width: 0 !important; flex: 1 1 0 !important; width: auto !important;
+}
+@media (max-width: 820px) {
+  .usp-strip { grid-template-columns: repeat(2, 1fr); }
+  .usp-item:nth-child(2) { border-right: none; }
+  .usp-item { padding: 16px 12px; }
+  .usp-ico { width: 40px; height: 40px; }
+  .usp-txt { font-size: .82rem; }
+}
+@media (max-width: 640px) {
+  .topbar { padding: 9px 14px; font-size: .76rem; }
+  .topbar-info { flex-direction: column; gap: 3px; }
+  .brand-logo { height: 50px; }
+  .brand-name { font-size: 1.28rem; }
+  .st-key-hero {
+    padding: 32px 22px 28px; min-height: 0; border-radius: 16px;
+    background: linear-gradient(rgba(20,5,3,.82), rgba(20,5,3,.82)), url("__HERO__") center / cover no-repeat, #140503;
+  }
+  .hero-heading { font-size: 2.2rem; }
+  .hero-sub { font-size: .98rem; }
+  .sec-head span { font-size: 1.7rem; }
+  .sec-head::before, .sec-head::after { width: 10vw; }
+  .st-key-navbar [data-testid="stColumn"]:first-child, .st-key-navbar [data-testid="column"]:first-child {
+    flex: 1 1 100% !important; min-width: 100% !important;
+  }
+  .st-key-navbar [data-testid="stColumn"], .st-key-navbar [data-testid="column"] {
+    flex: 1 1 22% !important; min-width: 0 !important;
+  }
+  [class*="st-key-grid_"] [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: .6rem; }
+  [class*="st-key-grid_"] [data-testid="stColumn"], [class*="st-key-grid_"] [data-testid="column"] {
+    flex: 1 1 calc(50% - .6rem) !important; min-width: calc(50% - .6rem) !important;
+  }
+  .st-key-grid_fav [data-testid="stColumn"]:last-child, .st-key-grid_fav [data-testid="column"]:last-child {
+    flex: 1 1 100% !important; min-width: 100% !important;
+  }
+}
+"""
+
+CSS_BTN = (
+    # Tombol utama: merah pekat
+    B("primary") + "{background:#9e1914 !important;color:#fff !important;"
+    "border:1px solid #7d120e !important;border-radius:999px !important;"
+    "font-weight:700 !important;min-height:2.5rem;letter-spacing:.01em;"
+    "transition:background .2s ease, box-shadow .2s ease;box-shadow:0 2px 6px rgba(158,25,20,.25);}"
+    + B("primary", child=":hover") + "{background:#b8211a !important;box-shadow:0 4px 12px rgba(158,25,20,.35);}"
+    + B("primary", child=" *") + "{color:#fff !important;}"
+    # Tombol sekunder: putih, garis tipis
+    + B("secondary") + "{background:#fff !important;color:#1a0f0b !important;"
+    "border:1.5px solid #d6c3a8 !important;border-radius:999px !important;"
+    "font-weight:700 !important;min-height:2.5rem;transition:all .2s ease;}"
+    + B("secondary", child=":hover") + "{border-color:#9e1914 !important;color:#9e1914 !important;}"
+    + B("secondary", child=" *") + "{color:inherit !important;}"
+    # Navbar
+    + B("primary", ".st-key-navbar") + "{border-radius:10px !important;}"
+    + B("secondary", ".st-key-navbar") + "{background:transparent !important;"
+    "border:none !important;box-shadow:none !important;border-radius:10px !important;}"
+    + B("secondary", ".st-key-navbar", ":hover") + "{background:#f3e2cf !important;color:#9e1914 !important;}"
+    + B("primary", ".st-key-nav_cart") + "{border-radius:999px !important;}"
+    # Tombol di hero
+    + B("secondary", ".st-key-hero") + "{background:transparent !important;border:2px solid rgba(255,255,255,.9) !important;}"
+    + B("secondary", ".st-key-hero", " *") + "{color:#fff !important;}"
+    + B("secondary", ".st-key-hero", ":hover") + "{background:rgba(255,255,255,.1) !important;}"
+    # Tombol di kartu menu
+    + B("primary", '[class*="st-key-card_"]') + "{font-size:.82rem !important;padding:.25rem .5rem !important;min-height:2.2rem;}"
+)
+
+# ==========================================
+# FIREBASE
+# ==========================================
 @st.cache_resource
-def _local_store() -> dict:
-    return {}
+def init_firestore():
+  if not firebase_admin._apps:
+    if "firebase" in st.secrets:
+      cred_dict = dict(st.secrets["firebase"])
+      cred = credentials.Certificate(cred_dict)
+    else:
+      cred = credentials.Certificate("serviceAccountKey.json")
+    firebase_admin.initialize_app(cred)
+  return firestore.client()
 
 
-def _creds_dict():
-    for k in ("firebase", "FIREBASE", "firebase_credentials", "FIREBASE_CREDENTIALS",
-              "FIREBASE_KEY", "firebase_key", "gcp_service_account"):
-        if k in st.secrets:
-            v = st.secrets[k]
-            d = json.loads(v) if isinstance(v, str) else dict(v)
-            if "private_key" in d:
-                d["private_key"] = d["private_key"].replace("\\n", "\n")
-            return d
-    if "private_key" in st.secrets and "project_id" in st.secrets:
-        d = {k: st.secrets[k] for k in st.secrets}
-        d["private_key"] = d["private_key"].replace("\\n", "\n")
-        return d
+db = init_firestore()
+menu_ref = db.collection("menu_padang")
+orders_ref = db.collection("pesanan")
+settings_ref = db.collection("pengaturan").document("tampilan")
+
+QUICK_REPLIES = [
+    "Pesanan diterima dan sedang disiapkan dapur (±10 menit).",
+    "Kuah gulai dan sambal hijau sudah kami pisahkan sesuai catatan.",
+    "Pembayaran terkonfirmasi lunas, terima kasih!",
+    "Mohon maaf, salah satu lauk habis. Mau diganti lauk lain?",
+]
+
+
+# ==========================================
+# SEED 13 MENU (sesuai foto di assets_data.py)
+# ==========================================
+MENU_SEED = [
+    # (nama, harga, kategori) → otomatis match foto via ATURAN_FOTO
+    ("Nasi Rendang",    35000, "Paket Nasi"),
+    ("Nasi Ayam",       30000, "Paket Nasi"),
+    ("Nasi Tunjang",    35000, "Paket Nasi"),
+    ("Nasi Dadar",      25000, "Paket Nasi"),
+    ("Rendang Daging",  45000, "Lauk Satuan"),
+    ("Ayam Gulai",      35000, "Lauk Satuan"),
+    ("Ayam Bakar",      35000, "Lauk Satuan"),
+    ("Dendeng Balado",  40000, "Lauk Satuan"),
+    ("Paru Balado",     30000, "Lauk Satuan"),
+    ("Telur Balado",    18000, "Lauk Satuan"),
+    ("Sayur Nangka",    20000, "Lauk Satuan"),
+    ("Ikan Gulai",      40000, "Lauk Satuan"),
+    ("Teh Talua",       15000, "Minuman"),
+]
+
+
+@st.cache_resource
+def seed_menu_sekali():
+    existing = {d.to_dict().get("nama", "") for d in menu_ref.stream()}
+    for nama, harga, kategori in MENU_SEED:
+        if nama in existing:
+            continue
+        menu_ref.add({
+            "nama": nama,
+            "harga": harga,
+            "kategori": kategori,
+            "tersedia": True,
+            "foto_url": "",
+        })
+    return True
+
+
+seed_menu_sekali()
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _load_menus_raw():
+  out = []
+  for d in menu_ref.stream():
+    data = d.to_dict()
+    data["id"] = d.id
+    out.append(data)
+  return out
+
+
+def refresh_menus():
+  _load_menus_raw.clear()
+
+
+def load_menus(only_available=False):
+  out = []
+  for data in _load_menus_raw():
+    if only_available and not data.get("tersedia", True):
+      continue
+    data["foto_raw"] = (data.get("foto_url") or "").strip()
+    data["foto_url"] = resolve_photo(data)
+    out.append(data)
+  return out
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def get_hero() -> str:
+  try:
+    d = settings_ref.get().to_dict() or {}
+  except Exception:
+    d = {}
+  return d.get("hero_foto") or HERO
+
+
+def load_orders():
+  out = []
+  for doc in orders_ref.stream():
+    d = doc.to_dict()
+    d["id"] = doc.id
+    out.append(d)
+  out.sort(key=lambda x: x.get("waktu", ""), reverse=True)
+  return out
+
+
+def get_order_by_id(oid: str):
+  snap = orders_ref.document(oid).get()
+  if not snap.exists:
     return None
+  data = snap.to_dict()
+  data["id"] = snap.id
+  return data
 
 
-@st.cache_resource
-def _firestore():
-    try:
-        import firebase_admin
-        from firebase_admin import credentials, firestore
-
-        d = _creds_dict()
-        if not d:
-            return None, "Kredensial Firebase tidak ditemukan di Secrets"
-        if not firebase_admin._apps:
-            firebase_admin.initialize_app(credentials.Certificate(d))
-        return firestore.client(), ""
-    except Exception as e:  # noqa
-        return None, f"{type(e).__name__}: {e}"
-
-
-def backend_name() -> str:
-    return "Firebase Firestore" if _firestore()[0] else "Memori sementara (belum terhubung Firebase)"
+def append_chat(oid: str, role_type: str, sender_name: str, text: str):
+  clean = text.strip()
+  if not clean:
+    return
+  orders_ref.document(oid).update({
+      "chat_logs": firestore.ArrayUnion([{
+          "role": role_type,
+          "sender": sender_name,
+          "text": clean,
+          "jam": datetime.now().strftime("%H:%M"),
+      }]),
+      "last_message_at": datetime.now().isoformat(),
+  })
 
 
-def save_order(order: dict):
-    db, _ = _firestore()
-    if db:
-        try:
-            db.collection("orders").document(order["id"]).set(order)
-            return
-        except Exception:
-            pass
-    _local_store()[order["id"]] = order
+def get_pin(key_name: str, default_val: str) -> str:
+  if "auth" in st.secrets and key_name in st.secrets["auth"]:
+    return str(st.secrets["auth"][key_name])
+  return default_val
 
 
-def get_order(oid: str):
-    oid = (oid or "").strip().upper()
-    if not oid:
-        return None
-    db, _ = _firestore()
-    if db:
-        try:
-            doc = db.collection("orders").document(oid).get()
-            if doc.exists:
-                return doc.to_dict()
-        except Exception:
-            pass
-    return _local_store().get(oid)
+@st.fragment(run_every=4)
+def render_chat_panel(
+    order_id: str, viewer_role: str, viewer_label: str, tag_prefix: str
+):
+  order_doc = get_order_by_id(order_id)
+  if not order_doc:
+    st.warning("Pesanan tidak ditemukan.")
+    return
+
+  kode = order_doc["id"][:6].upper()
+  st_psn = order_doc.get("status_pesanan", "menunggu").upper()
+  st_byr = order_doc.get("status_bayar", "belum_bayar").upper()
+  logs = order_doc.get("chat_logs", [])
+
+  st.markdown(
+      f"**Chat #{kode}** — {escape_html(order_doc.get('nama_pembeli', '-'))} "
+      f"| Status: `{st_psn}` | Bayar: `{st_byr}`"
+  )
+
+  html_msgs = []
+  if not logs:
+    html_msgs.append(
+        "<div style='text-align:center;color:#6e5447;padding:10px;'>Belum ada pesan. Mulai percakapan di bawah.</div>"
+    )
+  else:
+    for m in logs:
+      m_role = m.get("role", "Kasir")
+      sender = escape_html(m.get("sender", m_role))
+      txt = escape_html(m.get("text", ""))
+      jam = escape_html(m.get("jam", ""))
+      is_mine = m_role == viewer_role
+      row_c = "c-row-r" if is_mine else "c-row-l"
+      bub_c = "c-bub-r" if is_mine else "c-bub-l"
+      lbl = f"{sender} (Anda)" if is_mine else sender
+      html_msgs.append(
+          f"<div class='{row_c}'><div class='{bub_c}'>"
+          f"<div class='c-meta'>{lbl}</div>"
+          f"<div>{txt}</div>"
+          f"<div class='c-time'>{jam}</div>"
+          f"</div></div>"
+      )
+
+  st.markdown(
+      f"<div class='chat-wrap'>{''.join(html_msgs)}</div>",
+      unsafe_allow_html=True,
+  )
+
+  if viewer_role in ["Kasir", "Admin"]:
+    qc1, qc2 = st.columns(2)
+    for idx_q, q_txt in enumerate(QUICK_REPLIES):
+      with qc1 if idx_q % 2 == 0 else qc2:
+        if st.button(
+            f"{q_txt[:44]}...",
+            key=f"q_{tag_prefix}_{order_id}_{idx_q}",
+            use_container_width=True,
+        ):
+          append_chat(order_id, viewer_role, viewer_label, q_txt)
+          st.rerun(scope="fragment")
+
+  with st.form(key=f"fchat_{tag_prefix}_{order_id}", clear_on_submit=True):
+    c_t, c_b = st.columns([4, 1.3])
+    with c_t:
+      msg_in = st.text_input(
+          "Pesan",
+          placeholder="Ketik pesan...",
+          label_visibility="collapsed",
+      )
+    with c_b:
+      send_btn = st.form_submit_button(
+          "Kirim", type="primary", use_container_width=True
+      )
+    if send_btn and msg_in.strip():
+      append_chat(order_id, viewer_role, viewer_label, msg_in)
+      st.rerun(scope="fragment")
 
 
-def list_orders(limit=40):
-    out = {}
-    db, _ = _firestore()
-    if db:
-        try:
-            for d in db.collection("orders").order_by("created", direction="DESCENDING").limit(limit).stream():
-                out[d.id] = d.to_dict()
-        except Exception:
-            pass
-    for k, v in _local_store().items():
-        out.setdefault(k, v)
-    return sorted(out.values(), key=lambda o: o.get("created", 0), reverse=True)[:limit]
+# ==========================================
+# KOMPONEN TAMPILAN
+# ==========================================
+ICONS = {
+    "wa": '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.5z"/><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 .7c-1-.4-1.8-1.2-2.2-2.2l.7-1-1-2z"/></svg>',
+    "ig": '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#fff"/></svg>',
+    "fb": '<svg viewBox="0 0 24 24" width="19" height="19" fill="#fff"><path d="M14 8V6.5c0-.8.2-1.2 1.3-1.2H17V2h-2.6C11.6 2 10.5 3.6 10.5 6v2H8v3.3h2.5V22H14V11.3h2.7L17 8z"/></svg>',
+    "yt": '<svg viewBox="0 0 24 24" width="21" height="21" fill="#fff"><path d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2 27 27 0 0 0 2 12a27 27 0 0 0 .4 4.8 2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8A27 27 0 0 0 22 12a27 27 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>',
+    "phone": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></svg>',
+    "pin": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    "clock": '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+    "chef": '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 13.5V19h12v-5.5"/><path d="M6 13.5a3.5 3.5 0 1 1 .7-6.9A4 4 0 0 1 14.5 5a3.5 3.5 0 1 1 3.8 8.5H6z"/></svg>',
+    "shield": '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>',
+    "bike": '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5L9 8h6l3.5 9.5"/><path d="M9 8l3 9.5h3"/></svg>',
+    "tag": '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 12V4h8l9 9-7 7-10-8z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor"/></svg>',
+}
 
 
-def set_status(oid: str, status: str):
-    patch = {"status": status, "updated": now_wib().timestamp()}
-    db, _ = _firestore()
-    if db:
-        try:
-            db.collection("orders").document(oid).update(patch)
-        except Exception:
-            pass
-    if oid in _local_store():
-        _local_store()[oid].update(patch)
+def top_bar_html() -> str:
+  sosmed = (
+      f'<a href="https://wa.me/{WA_NUMBER}" target="_blank" rel="noopener" '
+      f'aria-label="WhatsApp">{ICONS["wa"]}</a>'
+  )
+  for url, key, label in [
+      (INSTAGRAM_URL, "ig", "Instagram"),
+      (FACEBOOK_URL, "fb", "Facebook"),
+      (YOUTUBE_URL, "yt", "YouTube"),
+  ]:
+    if url:
+      sosmed += (
+          f'<a href="{escape_html(url)}" target="_blank" rel="noopener" '
+          f'aria-label="{label}">{ICONS[key]}</a>'
+      )
+  return (
+      '<div class="topbar"><div class="topbar-info">'
+      f'<span>{ICONS["phone"]}{escape_html(TELEPON)}</span>'
+      f'<span>{ICONS["pin"]}{escape_html(ALAMAT)}</span>'
+      f'<span>{ICONS["clock"]}{escape_html(JAM_BUKA)}</span>'
+      f'</div><div class="topbar-social">{sosmed}</div></div>'
+  )
 
 
-def admin_password() -> str:
-    try:
-        return str(st.secrets.get("ADMIN_PASSWORD", "") or "")
-    except Exception:
-        return ""
+def brand_html() -> str:
+  logo = (
+      f'<img class="brand-logo" src="{LOGO}" alt="">'
+      if LOGO
+      else '<span class="brand-emoji">🍛</span>'
+  )
+  return (
+      f'<div class="brand">{logo}<div>'
+      '<div class="brand-name">Rumah Masak<br>Padang</div>'
+      f'<div class="brand-tag">{escape_html(TAGLINE)}</div>'
+      "</div></div>"
+  )
 
 
-# =====================================================================
-#  STATE & KERANJANG
-# =====================================================================
-ss = st.session_state
-ss.setdefault("page", "menu")
-ss.setdefault("cart", {})
-ss.setdefault("last_order", "")
-ss.setdefault("admin_ok", False)
+USP_HTML = (
+    '<div class="usp-strip">'
+    + "".join(
+        f'<div class="usp-item"><span class="usp-ico">{ICONS[ico]}</span>'
+        f'<span class="usp-txt">{txt}</span></div>'
+        for ico, txt in [
+            ("chef",   "Rasa Autentik<br>Khas Padang"),
+            ("shield", "Bahan Segar<br>Berkualitas"),
+            ("bike",   "Pengantaran<br>Cepat &amp; Aman"),
+            ("tag",    "Harga<br>Bersahabat"),
+        ]
+    )
+    + "</div>"
+)
+
+WHY_HTML = (
+    '<div class="why-card">'
+    '<div class="why-heading">Kenapa Memilih<br>Rumah Masak Padang?</div>'
+    + "".join(
+        f'<div class="why-row"><span class="chk">✓</span><span>{t}</span></div>'
+        for t in [
+            "Masakan autentik khas Minang",
+            "Dimasak dengan bahan pilihan",
+            "Pengantaran tepat waktu",
+            "Pemesanan mudah &amp; bisa chat langsung",
+        ]
+    )
+    + '<div class="why-tag">Selamat Menikmati!</div></div>'
+)
 
 
-def goto(page: str):
-    ss.page = page
+def sec_head(title: str, desc: str = ""):
+  st.markdown(
+      f'<div class="sec-head"><span>{escape_html(title)}</span></div>'
+      + (f'<div class="sec-desc">{escape_html(desc)}</div>' if desc else ""),
+      unsafe_allow_html=True,
+  )
 
 
-def change_qty(item_id: str, delta: int):
-    c = ss.cart
-    q = c.get(item_id, {}).get("qty", 0) + delta
-    if q <= 0:
-        c.pop(item_id, None)
-        ss.pop(f"note_{item_id}", None)
+def go(page: str):
+  st.session_state["page_mode"] = page
+  st.rerun()
+
+
+def flash(msg: str):
+  st.session_state["flash"] = msg
+
+
+def add_to_cart(m: dict):
+  st.session_state["cart"][m["id"]] = st.session_state["cart"].get(m["id"], 0) + 1
+  flash(f"{m['nama']} masuk keranjang!")
+  st.rerun()
+
+
+def dish_card(m: dict, prefix: str):
+  with st.container(key=f"card_{prefix}_{m['id']}"):
+    st.image(m["foto_url"], use_container_width=True)
+    st.markdown(
+        f"<div class='dish-title'>{escape_html(m['nama'])}</div>"
+        f"<div class='dish-price'>{rupiah(m['harga'])}</div>",
+        unsafe_allow_html=True,
+    )
+    if st.button(
+        "Tambah ke Keranjang",
+        key=f"{prefix}_add_{m['id']}",
+        type="primary",
+        use_container_width=True,
+    ):
+      add_to_cart(m)
+
+
+# ==========================================
+# STATE AWAL
+# ==========================================
+for k, v in {
+    "page_mode": "Beranda",
+    "cart": {},
+    "kasir_logged": False,
+    "admin_logged": False,
+    "last_order_id": "",
+}.items():
+  if k not in st.session_state:
+    st.session_state[k] = v
+
+mode = st.session_state["page_mode"]
+
+st.markdown(
+    f"<style>{(CSS_BASE + CSS_BTN).replace('__HERO__', get_hero())}</style>",
+    unsafe_allow_html=True,
+)
+
+if "flash" in st.session_state:
+  st.toast(st.session_state.pop("flash"))
+
+# ==========================================
+# TOP BAR + NAVBAR
+# ==========================================
+st.markdown(top_bar_html(), unsafe_allow_html=True)
+
+total_cart_qty = sum(st.session_state["cart"].values())
+
+with st.container(key="navbar"):
+  c_brand, n1, n2, n3, n_cart = st.columns(
+      [3.4, 1, 1, 1, 2], gap="small", vertical_alignment="center"
+  )
+  with c_brand:
+    st.markdown(brand_html(), unsafe_allow_html=True)
+  for col, page, label in [(n1, "Beranda", "Beranda"), (n2, "Menu", "Menu"), (n3, "Chat", "Chat")]:
+    with col:
+      if st.button(
+          label,
+          key=f"nav_{page}",
+          use_container_width=True,
+          type="primary" if mode == page else "secondary",
+      ):
+        go(page)
+  with n_cart:
+    if st.button(
+        f"Keranjang ({total_cart_qty})",
+        key="nav_cart",
+        type="primary",
+        use_container_width=True,
+    ):
+      go("Checkout")
+
+st.write("")
+menus_avail = load_menus(only_available=True) if mode in ("Beranda", "Menu", "Checkout") else []
+
+# ==========================================
+# BERANDA
+# ==========================================
+if mode == "Beranda":
+  with st.container(key="hero"):
+    st.markdown(
+        '<div class="hero-kicker">Cita Rasa Minang Sejati</div>'
+        f'<div class="hero-heading">{NAMA_USAHA}</div>'
+        '<p class="hero-sub">Masakan khas Minang dengan bumbu pilihan, dimasak tradisional, dan diantar hangat ke meja Anda.</p>',
+        unsafe_allow_html=True,
+    )
+    with st.container(key="row_hero"):
+      hb1, hb2 = st.columns(2)
+      with hb1:
+        if st.button("Lihat Menu", key="hero_menu", type="primary", use_container_width=True):
+          go("Menu")
+      with hb2:
+        if st.button("Pesan Sekarang", key="hero_pesan", type="secondary", use_container_width=True):
+          go("Checkout")
+
+  st.markdown(USP_HTML, unsafe_allow_html=True)
+  sec_head("Menu Favorit", "Nikmati hidangan terbaik pilihan kami")
+
+  favs = menus_avail[:4]
+  if not favs:
+    st.info("Belum ada menu tersedia.")
+  with st.container(key="grid_fav"):
+    cols = st.columns([1, 1, 1, 1, 1.35], gap="small")
+    for idx in range(4):
+      with cols[idx]:
+        if idx < len(favs):
+          dish_card(favs[idx], "fav")
+    with cols[4]:
+      st.markdown(WHY_HTML, unsafe_allow_html=True)
+
+# ==========================================
+# MENU LENGKAP
+# ==========================================
+elif mode == "Menu":
+  sec_head("Daftar Menu", "Pilih lauk lalu lanjut ke keranjang")
+  if not menus_avail:
+    st.info("Menu sedang kosong.")
+  else:
+    with st.container(key="grid_menu"):
+      for i in range(0, len(menus_avail), 4):
+        cols = st.columns(4, gap="small")
+        for j, m in enumerate(menus_avail[i : i + 4]):
+          with cols[j]:
+            dish_card(m, "menu")
+
+# ==========================================
+# CHECKOUT
+# ==========================================
+elif mode == "Checkout":
+  st.subheader("Keranjang & Kirim Pesanan")
+  menu_map = {m["id"]: m for m in menus_avail}
+  st.session_state["cart"] = {
+      k: v for k, v in st.session_state["cart"].items() if k in menu_map
+  }
+
+  if not st.session_state["cart"]:
+    st.info("Keranjang kosong. Klik **Tambah ke Keranjang** pada menu.")
+  else:
+    total_bayar = 0
+    rincian = []
+    for mid, qty in list(st.session_state["cart"].items()):
+      m = menu_map[mid]
+      sub = m["harga"] * qty
+      total_bayar += sub
+      rincian.append({
+          "menu_id": mid,
+          "nama": m["nama"],
+          "harga": m["harga"],
+          "qty": qty,
+          "subtotal": sub,
+      })
+      c1, c2, c3 = st.columns([3, 1.5, 1])
+      with c1:
+        st.write(f"**{m['nama']}** — {rupiah(m['harga'])} x {qty}")
+      with c2:
+        new_q = st.number_input(
+            "Qty", min_value=0, max_value=30, value=qty, key=f"cq_{mid}"
+        )
+        if new_q == 0:
+          del st.session_state["cart"][mid]
+          st.rerun()
+        elif new_q != qty:
+          st.session_state["cart"][mid] = new_q
+          st.rerun()
+      with c3:
+        st.write(f"**{rupiah(sub)}**")
+
+    st.divider()
+    nama_p = st.text_input("Nama Pembeli *", placeholder="Contoh: Raka")
+    alamat_meja = st.text_input(
+        "Alamat Antar / No. Meja *", placeholder="Contoh: Meja 04 / Jl. Melati"
+    )
+    penyajian = st.selectbox("Penyajian", ["Bungkus", "Piring"])
+    kuah_sambal = st.multiselect(
+        "Opsi Kuah & Sambal",
+        ["Kuah Gulai", "Sambal Hijau", "Sambal Merah", "Pisah Kuah/Sambal"],
+        default=["Kuah Gulai", "Sambal Hijau"],
+    )
+    catatan = st.text_input("Catatan Tambahan", placeholder="Opsional")
+
+    st.markdown(f"### Total Pembayaran: **{rupiah(total_bayar)}**")
+    if st.button("Kirim Pesanan & Mulai Chat", type="primary"):
+      if not nama_p.strip() or not alamat_meja.strip():
+        st.error("Nama pembeli dan alamat/no. meja wajib diisi.")
+      else:
+        ringkas = ", ".join([f"{x['nama']} x{x['qty']}" for x in rincian])
+        _, dref = orders_ref.add({
+            "nama_pembeli": nama_p.strip(),
+            "info_meja": alamat_meja.strip(),
+            "penyajian": penyajian,
+            "kuah_sambal": kuah_sambal,
+            "catatan": catatan.strip(),
+            "items": rincian,
+            "total": total_bayar,
+            "status_bayar": "belum_bayar",
+            "status_pesanan": "menunggu",
+            "chat_logs": [{
+                "role": "Pembeli",
+                "sender": nama_p.strip(),
+                "text": (
+                    f"Halo, saya pesan ({penyajian}): {ringkas}. Total"
+                    f" {rupiah(total_bayar)}."
+                ),
+                "jam": datetime.now().strftime("%H:%M"),
+            }],
+            "last_message_at": datetime.now().isoformat(),
+            "tanggal": datetime.now().strftime("%Y-%m-%d"),
+            "waktu": datetime.now().isoformat(),
+        })
+        st.session_state["cart"] = {}
+        st.session_state["last_order_id"] = dref.id
+        go("Chat")
+
+# ==========================================
+# CHAT PESANAN
+# ==========================================
+elif mode == "Chat":
+  st.subheader("Ruang Percakapan Pembeli & Kasir / Admin")
+  all_ord = load_orders()
+  if not all_ord:
+    st.info("Belum ada pesanan.")
+  else:
+    q_cari = st.text_input(
+        "Cari Nama Pembeli atau Kode Pesanan",
+        placeholder="Kosongkan untuk melihat pesanan terbaru",
+    )
+    if q_cari.strip():
+      ql = q_cari.strip().lower().lstrip("#")
+      daftar = [
+          o
+          for o in all_ord
+          if ql in o.get("nama_pembeli", "").lower()
+          or o["id"].lower().startswith(ql)
+      ]
     else:
-        c[item_id] = {"qty": q, "note": c.get(item_id, {}).get("note", "")}
+      daftar = all_ord[:8]
 
-
-def cart_count() -> int:
-    return sum(v["qty"] for v in ss.cart.values())
-
-
-def cart_sub() -> int:
-    return sum(BY_ID[i]["price"] * v["qty"] for i, v in ss.cart.items())
-
-
-def fees(otype: str):
-    sub = cart_sub()
-    deliv = DELIVERY_FEE if (otype == "deliv" and sub > 0) else 0
-    svc = SERVICE_FEE if sub > 0 else 0
-    return sub, deliv, svc, sub + deliv + svc
-
-
-def stepper(item_id: str, ctx: str):
-    """Tombol '+ Tambah' atau stepper  - 2 +  (satu baris, juga di HP)."""
-    q = ss.cart.get(item_id, {}).get("qty", 0)
-    with st.container(key=f"act_{ctx}_{item_id}"):
-        if q == 0:
-            c1, c2 = st.columns([1, 1])
-            with c2:
-                st.button("＋ Tambah", key=f"add_{ctx}_{item_id}", on_click=change_qty, args=(item_id, 1))
-        else:
-            c1, c2, c3, c4 = st.columns(4)
-            with c2:
-                st.button("−" if q > 1 else "🗑", key=f"min_{ctx}_{item_id}", on_click=change_qty, args=(item_id, -1))
-            with c3:
-                H(f"<div class='qty'>{q}</div>")
-            with c4:
-                st.button("＋", key=f"plus_{ctx}_{item_id}", on_click=change_qty, args=(item_id, 1))
-
-
-def item_html(m: dict, qty: int = 0, show_desc=True) -> str:
-    tag = f"<span class='tag'>{esc(m['tag'])}</span>" if m.get("tag") else ""
-    desc = f"<div class='ds'>{esc(m['desc'])}</div>" if show_desc else ""
-    price = rp(m["price"]) if not qty else f"{rp(m['price'])} × {qty} = <span style='color:var(--ink)'>{rp(m['price'] * qty)}</span>"
-    return (f"<div class='card-row'><img class='thumb' src='{img_uri(m['img'], True)}' alt=''>"
-            f"<div class='info'><div class='nm'>{esc(m['name'])}{tag}</div>{desc}<div class='pr'>{price}</div></div></div>")
-
-
-# =====================================================================
-#  HALAMAN
-# =====================================================================
-def top_nav():
-    with st.container(key="navrow"):
-        a, b = st.columns(2)
-        with a:
-            st.button("🍛 Menu", use_container_width=True, on_click=goto, args=("menu",), key="nav_menu")
-        with b:
-            st.button("🔎 Lacak Pesanan", use_container_width=True, on_click=goto, args=("track",), key="nav_track")
-
-
-def back_button(to: str, label="← Kembali"):
-    st.button(label, on_click=goto, args=(to,), key=f"back_{to}_{ss.page}")
-
-
-def page_menu():
-    meta = []
-    if RESTO["address"]:
-        meta.append("📍 " + esc(RESTO["address"]))
-    if RESTO["hours"]:
-        meta.append("🕒 " + esc(RESTO["hours"]))
-    meta_html = f"<div class='hero-meta'>{' &nbsp;•&nbsp; '.join(meta)}</div>" if meta else ""
-    H(f"""<div class="hero" style="background-image:linear-gradient(180deg,rgba(50,8,6,.15),rgba(50,8,6,.88)),url('{img_uri('rendang')}')">
-        <div class="hero-in"><div class="hero-name">{esc(RESTO['name'])}</div>
-        <div class="hero-tag">{esc(RESTO['tagline'])}</div>{meta_html}</div></div>""")
-    H("""<div class="usp"><div><b>🌶️</b>Bumbu Minang asli</div><div><b>🍚</b>Dimasak segar</div>
-        <div><b>🛵</b>Antar &amp; ambil</div></div>""")
-    top_nav()
-
-    q = st.text_input("Cari", placeholder="🔍  Cari menu, mis. rendang", label_visibility="collapsed", key="q")
-    cat = st.pills("Kategori", CATS, default="Semua", label_visibility="collapsed", key="cat") or "Semua"
-
-    items = [m for m in MENU if (cat == "Semua" or m["cat"] == cat)
-             and (not q or q.lower() in (m["name"] + " " + m["desc"]).lower())]
-    H(f"<div class='sec'>{'Semua Menu' if cat == 'Semua' else esc(cat)} <span class='muted'>({len(items)})</span></div>")
-    if not items:
-        st.info("Menu tidak ditemukan. Coba kata kunci lain.")
-    for m in items:
-        with st.container(key=f"menu_{m['id']}"):
-            H(item_html(m, show_desc=True))
-            stepper(m["id"], "m")
-
-    c1, c2 = st.columns(2)
-    with c2:
-        st.button("🔐 Admin", on_click=goto, args=("admin",), key="to_admin")
-
-    n = cart_count()
-    if n:
-        with st.container(key="cartbar"):
-            st.button(f"🛒  Lihat Keranjang  •  {n} item  •  {rp(cart_sub())}", type="primary",
-                      use_container_width=True, on_click=goto, args=("cart",), key="open_cart")
-
-
-def page_cart():
-    back_button("menu", "← Tambah menu lagi")
-    H("<div class='ptitle'>🛒 Keranjang</div>")
-    if not ss.cart:
-        H("<div class='okbox'><div class='big'>🍽️</div><b>Keranjangmu masih kosong</b>"
-          "<div class='muted'>Yuk pilih menu favoritmu dulu.</div></div>")
-        st.button("Lihat Menu", type="primary", use_container_width=True, on_click=goto, args=("menu",), key="empty_to_menu")
-        return
-    for iid in list(ss.cart.keys()):
-        m = BY_ID[iid]
-        v = ss.cart[iid]
-        with st.container(key=f"line_{iid}"):
-            H(item_html(m, qty=v["qty"], show_desc=False))
-            note = st.text_input("Catatan", value=v.get("note", ""), key=f"note_{iid}", label_visibility="collapsed",
-                                 placeholder="📝 Catatan (mis. tidak pakai sambal)")
-            if iid in ss.cart:
-                ss.cart[iid]["note"] = note
-            stepper(iid, "c")
-    sub = cart_sub()
-    with st.container(key="box_sum"):
-        H(f"<div class='sum'><span>Subtotal ({cart_count()} item)</span><b>{rp(sub)}</b></div>"
-          "<div class='muted'>Ongkir &amp; biaya layanan dihitung di langkah berikutnya.</div>")
-    st.button(f"Lanjut ke Pembayaran  •  {rp(sub)}", type="primary", use_container_width=True,
-              on_click=goto, args=("checkout",), key="to_checkout")
-
-
-def build_whatsapp(o: dict) -> str:
-    lines = [f"Halo {RESTO['name']}, pesanan saya {o['id']}:"]
-    for it in o["items"]:
-        lines.append(f"- {it['qty']}x {it['name']}" + (f" ({it['note']})" if it["note"] else ""))
-    lines.append(f"Tipe: {o['type_label']}  |  Total: {rp(o['total'])}  |  Bayar: {o['payment']}")
-    from urllib.parse import quote
-    return f"https://wa.me/{RESTO['wa']}?text={quote(chr(10).join(lines))}"
-
-
-def page_checkout():
-    if not ss.cart:
-        goto("menu")
-        st.rerun()
-    back_button("cart", "← Kembali ke keranjang")
-    H("<div class='ptitle'>Checkout</div>")
-
-    with st.container(key="box_type"):
-        H("<b>1. Mau makan bagaimana?</b>")
-        tlabel = st.radio("Tipe", list(ORDER_TYPES.keys()), horizontal=True, label_visibility="collapsed", key="otype")
-    otype = ORDER_TYPES[tlabel]
-
-    with st.container(key="box_data"):
-        H("<b>2. Data pemesan</b>")
-        name = st.text_input("Nama", key="f_name", placeholder="Nama lengkap")
-        phone = st.text_input("No. HP / WhatsApp", key="f_phone", placeholder="08xxxxxxxxxx")
-        table = addr = ""
-        if otype == "dine":
-            table = st.text_input("Nomor meja", key="f_table", placeholder="mis. 5")
-        elif otype == "deliv":
-            addr = st.text_area("Alamat pengantaran", key="f_addr", placeholder="Jalan, nomor rumah, RT/RW, patokan", height=90)
-        gnote = st.text_input("Catatan untuk restoran (opsional)", key="f_gnote")
-
-    with st.container(key="box_pay"):
-        H("<b>3. Metode pembayaran</b>")
-        pay = st.radio("Bayar", PAYMENTS, label_visibility="collapsed", key="f_pay")
-
-    sub, deliv, svc, total = fees(otype)
-    with st.container(key="box_rec"):
-        H("<b>4. Ringkasan pesanan</b>")
-        rows = "".join(
-            f"<div class='sum'><span>{v['qty']}× {esc(BY_ID[i]['name'])}</span><span>{rp(BY_ID[i]['price'] * v['qty'])}</span></div>"
-            + (f"<div class='muted' style='margin:-2px 0 4px 0'>📝 {esc(v['note'])}</div>" if v.get("note") else "")
-            for i, v in ss.cart.items())
-        extra = f"<div class='sum'><span>Ongkos kirim</span><span>{rp(deliv)}</span></div>" if otype == "deliv" else ""
-        svc_row = f"<div class='sum'><span>Biaya layanan</span><span>{rp(svc)}</span></div>" if svc else ""
-        H(f"{rows}<div class='sum' style='border-top:1px dashed #E5D3C2;margin-top:6px;padding-top:6px'><span>Subtotal</span><span>{rp(sub)}</span></div>"
-          f"{extra}{svc_row}<div class='sum tot'><span>Total</span><span style='color:var(--red)'>{rp(total)}</span></div>")
-
-    if st.button(f"Buat Pesanan  •  {rp(total)}", type="primary", use_container_width=True, key="place"):
-        digits = re.sub(r"\D", "", phone)
-        errs = []
-        if len(name.strip()) < 2:
-            errs.append("Nama wajib diisi.")
-        if not (9 <= len(digits) <= 15):
-            errs.append("Nomor HP tidak valid (9-15 digit).")
-        if otype == "dine" and not table.strip():
-            errs.append("Nomor meja wajib diisi.")
-        if otype == "deliv" and len(addr.strip()) < 8:
-            errs.append("Alamat pengantaran belum lengkap.")
-        if errs:
-            for e in errs:
-                st.error(e)
-            return
-        ts = now_wib()
-        oid = "RM" + ts.strftime("%d%m") + "-" + "".join(random.choices(string.digits, k=4))
-        order = {
-            "id": oid, "created": ts.timestamp(), "updated": ts.timestamp(), "status": "Diterima",
-            "name": name.strip(), "phone": digits, "type": otype, "type_label": tlabel,
-            "table": table.strip(), "address": addr.strip(), "payment": pay, "note": gnote.strip(),
-            "items": [{"id": i, "name": BY_ID[i]["name"], "price": BY_ID[i]["price"], "qty": v["qty"],
-                       "note": v.get("note", "")} for i, v in ss.cart.items()],
-            "subtotal": sub, "delivery_fee": deliv, "service_fee": svc, "total": total,
-        }
-        save_order(order)
-        ss.last_order = oid
-        ss.cart = {}
-        ss.page = "success"
-        st.rerun()
-
-
-def tracker_html(o: dict) -> str:
-    if o.get("status") == "Dibatalkan":
-        return "<div class='cancel'>❌ Pesanan dibatalkan</div>"
-    cur = STEPS.index(o["status"]) if o.get("status") in STEPS else 0
-    label3 = {"dine": "Disajikan", "take": "Siap diambil", "deliv": "Diantar"}.get(o.get("type"), "Siap")
-    out = []
-    for i, s in enumerate(STEPS):
-        txt = label3 if s == "Siap" else s
-        cls = "stp" + (" done" if i <= cur else "") + (" now" if i == cur else "")
-        out.append(f"<div class='{cls}'><div class='c'>{STEP_ICON[s]}</div>{txt}</div>")
-    return "<div class='track'>" + "".join(out) + "</div>"
-
-
-def order_detail(o: dict):
-    lines = "".join(
-        f"<div class='sum'><span>{it['qty']}× {esc(it['name'])}</span><span>{rp(it['price'] * it['qty'])}</span></div>"
-        + (f"<div class='muted' style='margin:-2px 0 4px 0'>📝 {esc(it['note'])}</div>" if it.get("note") else "")
-        for it in o["items"])
-    extra = f"<div class='sum'><span>Ongkos kirim</span><span>{rp(o['delivery_fee'])}</span></div>" if o.get("delivery_fee") else ""
-    svc = f"<div class='sum'><span>Biaya layanan</span><span>{rp(o['service_fee'])}</span></div>" if o.get("service_fee") else ""
-    where = ""
-    if o.get("table"):
-        where = f"<div class='muted'>🍽️ Meja {esc(o['table'])}</div>"
-    if o.get("address"):
-        where = f"<div class='muted'>📍 {esc(o['address'])}</div>"
-    H(f"<div class='muted'>{fmt_time(o['created'])} • <span class='pill'>{esc(o['type_label'])}</span></div>"
-      f"<div style='margin:6px 0'><b>{esc(o['name'])}</b> <span class='muted'>• {esc(o['phone'])}</span></div>{where}"
-      f"<div style='margin-top:8px'>{lines}{extra}{svc}"
-      f"<div class='sum tot'><span>Total</span><span style='color:var(--red)'>{rp(o['total'])}</span></div></div>"
-      f"<div class='muted' style='margin-top:6px'>Pembayaran: {esc(o['payment'])}</div>")
-
-
-@st.fragment(run_every=8)
-def live_tracker(oid: str):
-    o = get_order(oid)
-    if not o:
-        st.warning("Pesanan tidak ditemukan.")
-        return
-    H(tracker_html(o))
-    if o["status"] == "Selesai":
-        H("<div class='muted' style='text-align:center'>Pesanan selesai. Terima kasih sudah makan di sini! 🙏</div>")
+    if not daftar:
+      st.warning("Pesanan tidak ditemukan.")
     else:
-        H("<div class='muted' style='text-align:center'>Status diperbarui otomatis</div>")
+      pilihan = {
+          f"#{o['id'][:6].upper()} — {o.get('nama_pembeli')} ({o.get('status_pesanan', 'menunggu')})": (
+              o["id"]
+          )
+          for o in daftar
+      }
+      idx_def = 0
+      if st.session_state["last_order_id"]:
+        for idx_p, val_oid in enumerate(pilihan.values()):
+          if val_oid == st.session_state["last_order_id"]:
+            idx_def = idx_p
+            break
 
+      lbl_pil = st.selectbox("Pilih Pesanan", list(pilihan.keys()), index=idx_def)
+      oid_aktif = pilihan[lbl_pil]
+      doc_aktif = get_order_by_id(oid_aktif)
+      if doc_aktif:
+        for it in doc_aktif.get("items", []):
+          st.caption(f"• {it['nama']} x{it['qty']} = {rupiah(it['subtotal'])}")
+        render_chat_panel(
+            order_id=oid_aktif,
+            viewer_role="Pembeli",
+            viewer_label=doc_aktif.get("nama_pembeli", "Pembeli"),
+            tag_prefix="pembeli_chat",
+        )
 
-def page_success():
-    o = get_order(ss.last_order)
-    if not o:
-        goto("menu")
+# ==========================================
+# KASIR
+# ==========================================
+elif mode == "Kasir":
+  st.subheader("Login & Panel Kasir")
+  expected_k_pin = get_pin("kasir_pin", "1234")
+
+  if not st.session_state["kasir_logged"]:
+    pin_k = st.text_input("Masukkan PIN Kasir", type="password")
+    if st.button("Masuk sebagai Kasir", type="primary"):
+      if pin_k == expected_k_pin:
+        st.session_state["kasir_logged"] = True
         st.rerun()
-    H(f"<div class='okbox'><div class='big'>🎉</div><div class='ptitle' style='margin:0'>Pesanan berhasil dibuat!</div>"
-      f"<div class='muted'>Nomor pesanan kamu</div><div class='oid'>{esc(o['id'])}</div></div>")
-    with st.container(key="box_track"):
-        live_tracker(o["id"])
-    with st.container(key="box_detail"):
-        order_detail(o)
-        H(f"<div class='muted' style='margin-top:6px'>💡 {esc(PAYMENT_NOTE.get(o['payment'], ''))}</div>")
-    st.caption("Simpan nomor pesanan di atas untuk melacak status kapan saja lewat menu “Lacak Pesanan”.")
-    if RESTO["wa"]:
-        st.link_button("💬 Konfirmasi via WhatsApp", build_whatsapp(o), use_container_width=True)
-    st.button("Pesan Lagi", type="primary", use_container_width=True, on_click=goto, args=("menu",), key="again")
+      else:
+        st.error("PIN Kasir salah.")
+  else:
+    if st.button("Keluar Kasir"):
+      st.session_state["kasir_logged"] = False
+      st.rerun()
 
+    ords = load_orders()
+    omzet = sum(
+        o.get("total", 0)
+        for o in ords
+        if o.get("status_bayar") == "lunas"
+        and o.get("status_pesanan") != "dibatalkan"
+    )
+    st.metric("Omzet Lunas", rupiah(omzet))
 
-def page_track():
-    back_button("menu", "← Kembali ke menu")
-    H("<div class='ptitle'>🔎 Lacak Pesanan</div>")
-    oid = st.text_input("Nomor pesanan", value=ss.last_order, placeholder="mis. RM1212-4821", key="track_id")
-    if not oid.strip():
-        st.info("Masukkan nomor pesanan yang kamu dapat setelah checkout.")
-        return
-    o = get_order(oid)
-    if not o:
-        st.warning("Nomor pesanan tidak ditemukan. Periksa lagi penulisannya.")
-        return
-    with st.container(key="box_t1"):
-        H(f"<div class='oid' style='margin:0 0 6px'>{esc(o['id'])}</div>")
-        live_tracker(o["id"])
-    with st.container(key="box_t2"):
-        order_detail(o)
+    for o in ords[:15]:
+      oid = o["id"]
+      with st.container(border=True):
+        st.markdown(
+            f"**#{oid[:6].upper()}** — {o.get('nama_pembeli')} "
+            f"({o.get('info_meja', '-')}) • **{rupiah(o.get('total', 0))}**"
+        )
+        for it in o.get("items", []):
+          st.caption(f"• {it['nama']} x{it['qty']} = {rupiah(it['subtotal'])}")
 
-
-def page_admin():
-    back_button("menu", "← Kembali ke menu")
-    H("<div class='ptitle'>🔐 Dashboard Admin</div>")
-    pw = admin_password()
-    if not pw:
-        st.warning("Admin belum aktif. Tambahkan `ADMIN_PASSWORD = \"password-kamu\"` di Streamlit → Settings → Secrets.")
-        return
-    if not ss.admin_ok:
-        typed = st.text_input("Password admin", type="password", key="adm_pw")
-        if st.button("Masuk", type="primary", key="adm_login"):
-            if typed == pw:
-                ss.admin_ok = True
-                st.rerun()
-            else:
-                st.error("Password salah.")
-        return
-    st.caption(f"Penyimpanan: {backend_name()}")
-    if not _firestore()[0]:
-        st.caption(f"⚠️ {_firestore()[1]}")
-    c1, c2 = st.columns(2)
-    with c1:
-        if st.button("🔄 Muat ulang", use_container_width=True, key="adm_ref"):
+        c1, c2, c3 = st.columns([2, 2, 1.3])
+        byr_opts = ["belum_bayar", "lunas"]
+        psn_opts = ["menunggu", "diproses", "selesai", "dibatalkan"]
+        with c1:
+          nb = st.selectbox(
+              "Pembayaran",
+              byr_opts,
+              index=byr_opts.index(o.get("status_bayar", "belum_bayar")),
+              key=f"kb_{oid}",
+          )
+        with c2:
+          ns = st.selectbox(
+              "Status Pesanan",
+              psn_opts,
+              index=psn_opts.index(o.get("status_pesanan", "menunggu")),
+              key=f"ks_{oid}",
+          )
+        with c3:
+          st.write("")
+          st.write("")
+          if st.button("Simpan", key=f"ku_{oid}", use_container_width=True):
+            orders_ref.document(oid).update(
+                {"status_bayar": nb, "status_pesanan": ns}
+            )
+            flash("Status diperbarui.")
             st.rerun()
-    with c2:
-        if st.button("Keluar", use_container_width=True, key="adm_out"):
-            ss.admin_ok = False
+
+        render_chat_panel(
+            order_id=oid,
+            viewer_role="Kasir",
+            viewer_label="Kasir Rumah Masak Padang",
+            tag_prefix="kasir_panel",
+        )
+
+# ==========================================
+# ADMIN
+# ==========================================
+elif mode == "Admin":
+  st.subheader("Login & Panel Admin")
+  expected_a_pin = get_pin("admin_pin", "9999")
+
+  if not st.session_state["admin_logged"]:
+    pin_a = st.text_input("Masukkan PIN Admin", type="password")
+    if st.button("Masuk sebagai Admin", type="primary"):
+      if pin_a == expected_a_pin:
+        st.session_state["admin_logged"] = True
+        st.rerun()
+      else:
+        st.error("PIN Admin salah.")
+  else:
+    if st.button("Keluar Admin"):
+      st.session_state["admin_logged"] = False
+      st.rerun()
+
+    t_menu, t_chat, t_tampil = st.tabs(
+        ["Kelola & Edit Menu", "Percakapan Pesanan (Admin)", "Tampilan"]
+    )
+    FOTO_TYPES = ["jpg", "jpeg", "png", "webp"]
+
+    with t_menu:
+      with st.form("adm_add_menu", clear_on_submit=True):
+        nm = st.text_input("Nama Menu", placeholder="Contoh: Rendang Daging")
+        ca, cb = st.columns(2)
+        with ca:
+          hrg = st.number_input("Harga (Rp)", min_value=1000, step=1000)
+        with cb:
+          kat = st.selectbox(
+              "Kategori", ["Menu Favorit", "Lauk Satuan", "Paket Nasi", "Minuman"]
+          )
+        f_up = st.file_uploader("Upload foto (dari galeri HP)", type=FOTO_TYPES)
+        f_url = st.text_input(
+            "Atau tempel URL foto (https://...)",
+            placeholder="Kosongkan jika sudah upload foto",
+        )
+        if st.form_submit_button("Tambah Menu", type="primary"):
+          if nm.strip():
+            foto = foto_ke_data_uri(f_up) if f_up else f_url.strip()
+            menu_ref.add({
+                "nama": nm.strip(),
+                "harga": int(hrg),
+                "kategori": kat,
+                "foto_url": foto,
+                "tersedia": True,
+            })
+            refresh_menus()
+            flash("Menu ditambahkan.")
             st.rerun()
-    orders = list_orders()
-    if not orders:
-        st.info("Belum ada pesanan.")
-    active = [o for o in orders if o["status"] not in ("Selesai", "Dibatalkan")]
-    H(f"<div class='sec'>Pesanan aktif <span class='muted'>({len(active)})</span></div>")
-    for o in orders:
-        with st.expander(f"{o['id']} • {o['name']} • {rp(o['total'])} • {o['status']}", expanded=o in active[:3]):
-            order_detail(o)
-            opts = STEPS + ["Dibatalkan"]
-            new = st.selectbox("Ubah status", opts, index=opts.index(o["status"]) if o["status"] in opts else 0,
-                               key=f"st_{o['id']}")
-            if new != o["status"] and st.button("Simpan status", key=f"sv_{o['id']}", type="primary"):
-                set_status(o["id"], new)
+
+      for m in load_menus(only_available=False):
+        mid = m["id"]
+        with st.container(border=True):
+          m1, m2, m3 = st.columns([1.2, 2.6, 1.3])
+          with m1:
+            st.image(m["foto_url"], use_container_width=True)
+          with m2:
+            st.markdown(f"**{escape_html(m['nama'])}** — {rupiah(m['harga'])}")
+            st.caption(
+                f"{m.get('kategori', '-')} • "
+                f"{'Tersedia' if m.get('tersedia', True) else 'Habis'}"
+            )
+          with m3:
+            av = m.get("tersedia", True)
+            if st.button(
+                "Set Habis" if av else "Aktifkan",
+                key=f"av_{mid}",
+                use_container_width=True,
+            ):
+              menu_ref.document(mid).update({"tersedia": not av})
+              refresh_menus()
+              st.rerun()
+            if st.button("Hapus", key=f"dl_{mid}", use_container_width=True):
+              menu_ref.document(mid).delete()
+              refresh_menus()
+              st.rerun()
+
+          with st.expander("Edit Nama, Harga & Foto"):
+            en = st.text_input("Nama", value=m.get("nama", ""), key=f"en_{mid}")
+            eh = st.number_input(
+                "Harga (Rp)",
+                min_value=1000,
+                step=1000,
+                value=int(m.get("harga", 20000)),
+                key=f"eh_{mid}",
+            )
+            raw = m.get("foto_raw", "")
+            eu = st.file_uploader(
+                "Ganti foto (upload)", type=FOTO_TYPES, key=f"eu_{mid}"
+            )
+            ef = st.text_input(
+                "Atau URL foto (https://...)",
+                value="" if raw.startswith("data:") else raw,
+                key=f"ef_{mid}",
+            )
+            if raw.startswith("data:"):
+              st.caption("Foto saat ini hasil upload. Biarkan kosong agar tidak berubah.")
+            if st.button("Simpan Edit", key=f"se_{mid}", type="primary"):
+              if en.strip():
+                upd = {"nama": en.strip(), "harga": int(eh)}
+                if eu:
+                  upd["foto_url"] = foto_ke_data_uri(eu)
+                elif ef.strip():
+                  upd["foto_url"] = ef.strip()
+                elif not raw.startswith("data:"):
+                  upd["foto_url"] = ""
+                menu_ref.document(mid).update(upd)
+                refresh_menus()
+                flash("Menu diperbarui.")
                 st.rerun()
 
+    with t_chat:
+      for o in load_orders()[:10]:
+        with st.container(border=True):
+          render_chat_panel(
+              order_id=o["id"],
+              viewer_role="Admin",
+              viewer_label="Admin Rumah Masak Padang",
+              tag_prefix="admin_chat",
+          )
 
-PAGES = {"menu": page_menu, "cart": page_cart, "checkout": page_checkout, "success": page_success,
-         "track": page_track, "admin": page_admin}
-PAGES.get(ss.page, page_menu)()
+    with t_tampil:
+      st.caption(
+          "Foto latar bagian atas Beranda. Pakai foto lebar (landscape), makanan di sisi kanan."
+      )
+      hero_up = st.file_uploader("Upload foto hero", type=FOTO_TYPES, key="hero_up")
+      h1, h2 = st.columns(2)
+      with h1:
+        if st.button("Simpan foto hero", type="primary", use_container_width=True):
+          if hero_up is None:
+            st.error("Pilih foto dulu.")
+          else:
+            uri = foto_ke_data_uri(hero_up, (1400, 560), 80)
+            if uri:
+              settings_ref.set({"hero_foto": uri}, merge=True)
+              get_hero.clear()
+              flash("Foto hero diperbarui.")
+              st.rerun()
+      with h2:
+        if st.button("Pakai foto bawaan", use_container_width=True):
+          settings_ref.set({"hero_foto": ""}, merge=True)
+          get_hero.clear()
+          flash("Kembali ke foto bawaan.")
+          st.rerun()
+
+# ==========================================
+# FOOTER (login staf disimpan di bawah, bukan di header)
+# ==========================================
+with st.container(key="row_staf"):
+  s1, s2 = st.columns(2)
+  with s1:
+    if st.button("Kasir", key="staf_kasir", use_container_width=True):
+      go("Kasir")
+  with s2:
+    if st.button("Admin", key="staf_admin", use_container_width=True):
+      go("Admin")
+
+st.markdown(
+    f'<div class="foot">© {datetime.now().year} {NAMA_USAHA} · {escape_html(ALAMAT)}</div>',
+    unsafe_allow_html=True,
+)
