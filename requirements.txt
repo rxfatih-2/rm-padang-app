@@ -1,2 +1,2 @@
-streamlit
-firebase-admin
+streamlit>=1.42
+firebase-admin>=6.5
